@@ -394,6 +394,7 @@ body.lnb-hidden .lnb-open-btn { display: flex; }
 }
 #fsBtn:hover { opacity: 1; }
 body.in-game #fsBtn { display: block; }
+body.own-fs #fsBtn { display: none; }   /* 게임 안에 전체화면 단추가 따로 있는 게임(ownFs) */
 .page-frame:fullscreen { width: 100vw; height: 100vh; background: #000; }
 /* 진짜 전체화면이 안 되는 환경(앱 안 브라우저 등): 창 가득 채우기 */
 body.game-max .page-frame.active { position: fixed; inset: 0; z-index: 800; width: 100vw; height: 100vh; height: 100dvh; }
@@ -777,6 +778,30 @@ const GAMES = [
   "g": "solo"
  },
  {
+  "k": "ramen",
+  "ic": "🍜",
+  "nm": "라면을 너무 많이 발주했어!",
+  "tt": "라면을 너무 많이 발주했어!",
+  "ds": "산더미 라면을 끓여 팔아 치우기<br>1인칭 3D · PC용(키보드·마우스)",
+  "bd": "NEW",
+  "src": "ramen/index.html",
+  "ownFs": true,
+  "allow": "autoplay; fullscreen; clipboard-write",
+  "g": "solo"
+ },
+ {
+  "k": "cleanup",
+  "ic": "🧹",
+  "nm": "청소해서 계약하기",
+  "tt": "청소해서 계약하기",
+  "ds": "쓰레기를 치우고 동네 가게 다시 열기<br>1인칭 3D · PC용(키보드·마우스)",
+  "bd": "NEW",
+  "src": "cleanup/index.html",
+  "ownFs": true,
+  "allow": "autoplay; fullscreen; clipboard-write",
+  "g": "solo"
+ },
+ {
   "k": "needle",
   "ic": "🪡",
   "nm": "바늘 찾기",
@@ -1114,7 +1139,7 @@ document.getElementById('lnbOpen').onclick = () => {
 })();
 function navigate(page, fromHistory) {
   currentPage = page;
-  document.body.classList.toggle('in-game', page !== 'home'); if (page === 'home') document.body.classList.remove('game-max');
+  document.body.classList.toggle('in-game', page !== 'home'); document.body.classList.toggle('own-fs', GAMES.some(g => g.k === page && g.ownFs)); if (page === 'home') document.body.classList.remove('game-max');
   // 주소 갱신 (뒤로가기도 동작)
   try {
     const url = page === 'home' ? hubBase() : hubBase() + '?game=' + page;
