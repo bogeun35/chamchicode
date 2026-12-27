@@ -94,12 +94,15 @@
       minimum_amount_of_enemies: Math.floor(list.length / 5) * 2 };                       // L706–709 (push 전 길이)
     list.push(w); return w;
   }
+  // i = 0 이 31웨이브, 68 이 99웨이브. [필요한 치즈, 체력 더하기, 빠르기 더하기]
+  const ENDLESS = i => [3500 + 20 * i, 10.5 * Math.pow(1.035, i), 2.9 + .03 * i], ENDLESS_PAY = .25;   // ENDLESS_PAY: 무한 모드에서 지갑에 들어오는 치즈의 몫. 1 이면 줄이지 않는다
   function buildWaves() {
     const list = [];
     for (const w of WAVES) wave_create(list, ...w);
     // 무한 웨이브 (L756–774): n = 99 - 30 = 69, t = (i/68)^2.4, wave_create(50, lerp(1,1,t), lerp(10,5000,t), lerp(3,12,t), [별,달,행성], 40), delay_start = 0
     const n = 99 - list.length;
-    for (let i = 0; i < n; i++) { const t = Math.pow(i / (n - 1), 2.4); const w = wave_create(list, 50, 1 + (1 - 1) * t, 10 + (5000 - 10) * t, 3 + (12 - 3) * t, [ST, MO, PL], 40); w.delay_start = 0; }
+    // 이식판에서 바꾼 유일한 규칙(2026-12-27): 50개짜리 짧은 웨이브가 끊어져 나오던 것을, 30웨이브에서 이어지는 긴 웨이브로. 값은 ENDLESS 에서만 고친다
+    for (let i = 0; i < n; i++) { const [need, hp, sp] = ENDLESS(i); const w = wave_create(list, need, 1.1, hp, sp, [ST, MO, PL]); w.delay_start = 0; }
     return list;
   }
 
@@ -119,10 +122,13 @@
     const taken = w.coins_taken;
     if (c.wave_to_add_to !== -1 && L.wave_index === c.wave_to_add_to) {
       w.coins_taken = Math.min(taken + c.value, w.coins_needed);
+      const nx = L.waves[L.wave_index + 1]; if (L.wave_index >= L.wave_number_limit && nx) nx.coins_taken += taken + c.value - w.coins_taken;   // 무한 모드: 넘친 치즈는 다음 웨이브로(버리지도 두 번 세지도 않음)
       if (w.coins_taken !== taken) { L.wave_progress_number_xscl = 1.2; L.wave_progress_number_yscl = .8333333333; if (w.coins_taken >= w.coins_needed && W.player) { W.player.invulnerable = true; W.player.delay_invulnerable = 30; } }
       L.delay_wave_progress = 6; L.last_wave_progress = L.wave_progress;
     }
-    W.g.coins_gathered += c.value;
+    // 지갑에 들어올 몫. 결과 화면의 「수집한 치즈」도 이 값이라 실제로 들어온 돈과 같다. 웨이브 막대는 위에서 온전한 값으로 찬다
+    c.pay = c.value; if (L.wave_index >= L.wave_number_limit) { L.purse = (L.purse || 0) + c.value * ENDLESS_PAY; c.pay = Math.floor(L.purse + 1e-9); L.purse -= c.pay; }
+    W.g.coins_gathered += c.pay;
   }
   C.KINDS.coin = {
     create(c) { Object.assign(c, { shadow_length: 24, state: 'idle', delay_standing: 0, range: 100, lerp_player: 0, delay_start: GM.irandom_range(4, 6), z: 0, imagespeed: random_range(.8, 1),
@@ -153,7 +159,7 @@
         case 'collect': {   // L131–140
           c.depth = P.depth - 5; c.lerp_player = lerp(c.lerp_player, 1, .2 + .3 * c.lerp_player);
           const target = 1 / 16; c.imageyscale = lerp(c.imageyscale, target, c.lerp_player);
-          if (c.imageyscale <= target + 1e-3) { S('coin_collect'); SAVE.coins += c.value; C.destroy(c); }
+          if (c.imageyscale <= target + 1e-3) { S('coin_collect'); SAVE.coins += c.pay == null ? c.value : c.pay; C.destroy(c); }
           break; }
       }
     },
@@ -193,7 +199,7 @@
     CAM.shake_x = 0; CAM.shake_y = 0;                                                                                  // L134–135
   }
 
-  window.RatsGame = { CHARS, CHAR, MAIN, MAIN_CATS, main_upgrade_get_price, get SAVE() { return SAVE; }, save, load, I, readInput, keys, WAVES, wave_create, newLevel,
+  window.RatsGame = { TOUCH, CHARS, CHAR, MAIN, MAIN_CATS, main_upgrade_get_price, get SAVE() { return SAVE; }, save, load, I, readInput, keys, WAVES, wave_create, newLevel,
     collectables_distribute, collectables_create, CAM, stepCamera,
     unlockCharacter(k) { if (!SAVE.characters_unlocked.includes(k) && !SAVE.characters_to_unlock.includes(k)) { SAVE.characters_to_unlock.push(k); save(); } },
     collectUpgrade(obj) { if (!SAVE.upgrades_collected.includes(obj) && !obj.includes('o_roll_upgrade')) { SAVE.upgrades_collected.push(obj); save(); } },

@@ -51,7 +51,11 @@
   function tick() {
     G.readInput(); SC.t++;
     stepTransition();
-    if (SC.name === 'menu') { if (G.I.enter && !SC.trans) goto('lobby'); return; }
+    if (SC.name === 'menu') {
+      const I = G.I; if (SC.trans) return; if (RatsPause.menu) { RatsPause.step(I); return; }
+      if (I.pause || I.click && UI.hit(RatsPause.hits, I) === 'opt') { RatsPause.openMenu(); return; }
+      if (I.enter && RatsGL.ready()) goto('lobby'); return;
+    }
     RatsWorld.tick();
     G.stepCamera();
   }
@@ -61,31 +65,32 @@
 
   // ---- 그리기 ---------------------------------------------------------------------------------
   function render() {
-    g.setTransform(1, 0, 0, 1, 0, 0); g.imageSmoothingEnabled = false;
-    g.fillStyle = '#120c24'; g.fillRect(0, 0, V.w, V.h);
+    g.setTransform(1, 0, 0, 1, 0, 0); g.imageSmoothingEnabled = true; g.imageSmoothingQuality = 'high';
+    const gl3 = RatsGL.ok; RatsGL.show(gl3);   // 전투는 3D 그림판, 이 판은 그 위의 글자
+    if (gl3) g.clearRect(0, 0, V.w, V.h); else { g.fillStyle = '#120c24'; g.fillRect(0, 0, V.w, V.h); }
     if (SC.name === 'menu') drawMenu();
     else {
       const cam = G.CAM, k = (V.portrait ? V.w / 420 : Math.min(V.w / 640, V.h / 360)) / cam.size, vw = V.w / k, vh = V.h / k;   // 원작: 카메라 ≥ 640×360 을 창 전체에 늘려 그림(Draw_77)
-      const cx = cam.x + cam.xoffset - vw / 2 + (cam.view_shake_x || 0), cy = cam.y + cam.yoffset - vh / 2 + (cam.view_shake_y || 0);   // L47–51
+      const cx = cam.x + cam.xoffset - vw / 2 + (cam.view_shake_x || 0) * RatsGL.FX.shake, cy = cam.y + cam.yoffset - vh / 2 + (cam.view_shake_y || 0) * RatsGL.FX.shake;   // L47–51
+      if (gl3) { if (SC.name === 'lobby') RatsGL.stage('lobby', cx + vw / 2, cy + vh / 2, vw, vh, V.dpr); else RatsGL.render(cx + vw / 2, cy + vh / 2, vw, vh, V.dpr); }
       g.setTransform(k, 0, 0, k, -cx * k, -cy * k);
-      RatsWorld.drawWorld(g, { x: cx, y: cy, w: vw, h: vh, k });
+      RatsWorld.drawWorld(g, { x: cx, y: cy, w: vw, h: vh, k, gl: gl3 });
       g.setTransform(1, 0, 0, 1, 0, 0);
       RatsWorld.drawGUI(g, V.scale, V.w, V.h, SC.t);
     }
     drawTransition();
   }
   function drawMenu() {
-    const u = V.scale, t = SC.t;
-    const grd = g.createLinearGradient(0, 0, 0, V.h); grd.addColorStop(0, '#1b1440'); grd.addColorStop(1, '#3a2470'); g.fillStyle = grd; g.fillRect(0, 0, V.w, V.h);
-    for (let i = 0; i < 60; i++) { const x = (i * 97.3 % V.w), y = (i * 53.7 % V.h), s = (Math.sin(t / 30 + i) + 1) * .5 * u + .5; g.fillStyle = '#d9ccff'; g.fillRect(x, y, s, s); }
-    // 제목(원작 s_game_logo 294×141 자리) — 직접 그린 글자
-    const y = V.h / 2 - 50 * u + 5 * u * dcos(performance.now() / 20);
-    UI.textOutline(g, V.w / 2, y, '로켓 쥐', 34 * u, '#ffd25c', '#2b1a10');
-    UI.textOutline(g, V.w / 2, y + 30 * u, 'ROCKET RATS', 12 * u, '#ffffff', '#2b1a10');
-    const F = A.ratFrames('white'), fr = F.move[Math.floor(t / 3) % 12];
-    g.save(); g.translate(V.w / 2 - 32 * u * 1.5, V.h / 2 + 10 * u); g.scale(u * 1.5, u * 1.5); g.drawImage(fr, 0, 0); g.restore();
-    if (Math.floor(performance.now() / 600) % 3 !== 2) UI.textOutline(g, V.w / 2, V.h - 60 * u, UI.T('press_start').replace("'Enter'", 'Enter / 스페이스'), 10 * u);   // L138–141
-    UI.textOutline(g, 5 * u, V.h - 8 * u, '그림·소리는 새로 만든 팬 이식판', 6 * u, '#9a8fc0', '#120c24', 1, 'left');
+    const u = V.scale, W0 = V.w, H0 = V.h;
+    if (RatsGL.ok) { const vw = V.portrait ? 250 : Math.max(330, 200 * W0 / H0), vh = vw * H0 / W0; RatsGL.stage('menu', V.portrait ? 480 : 482, V.portrait ? 330 : 382 - vh * .36, vw, vh, V.dpr); }
+    else { const grd = g.createLinearGradient(0, 0, 0, H0); grd.addColorStop(0, '#1a1440'); grd.addColorStop(1, '#2a1d58'); g.fillStyle = grd; g.fillRect(0, 0, W0, H0); }
+    // 제목. 팬 이식판이라는 표시와 원작 이름은 늘 보이게 둔다
+    const k = Math.min(u * 1.12, W0 / 300), y = H0 * (V.portrait ? .20 : .20) + 2.5 * k * dcos(performance.now() / 20);
+    UI.textOutline(g, W0 / 2, y + 2.5 * k, '로켓 밥돌이', 46 * k, '#8a3d14', '#2a1546'); UI.textOutline(g, W0 / 2, y, '로켓 밥돌이', 46 * k, '#ffd25c', '#2a1546');
+    UI.textOutline(g, W0 / 2, y + 36 * k, '원작 「로켓 쥐 (ROCKET RATS)」 · 무료 팬 이식판', 9.5 * k, '#ffffff', '#2a1546');
+    if (RatsPause.menu) { RatsPause.draw(g, u, W0, H0); return; }
+    const by = H0 - (V.portrait ? 90 : 44) * u, pul = 1 + .02 * dcos(performance.now() / 4); RatsPause.hits = [UI.btn(g, W0 / 2, by, 150 * u * pul, 28 * u * pul, RatsGL.ok ? UI.touch ? '톡 눌러 시작' : '시작 · Enter' : '불러오는 중', true, u, 'start'), UI.btn(g, W0 - 40 * u, 20 * u, 60 * u, 20 * u, '설정', false, u, 'opt')];
+    UI.textOutline(g, 6 * u, H0 - 9 * u, '그림·소리는 새로 만든 무료 팬 이식판입니다', 7 * u, '#c3b9e6', '#120c24', 1, 'left');
   }
   function drawTransition() {
     const T = SC.trans; if (!T) return;

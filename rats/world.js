@@ -14,6 +14,7 @@
   const PROP_ORIGIN = { rocket: [37, 131], upgrades_area: [67, 43], cabin: [53, 113], plant_01: [7, 10], plant_02: [5, 12], plant_03: [8, 11] };
   // 상호작용 (par_interactable): 기본 반지름 24, 로켓 48 (-8,-8), 컴퓨터 48
   const INTER = [{ id: 'rocket', x: 516, y: 296, range: 48, ox: -8, oy: -8 }, { id: 'computer', x: 389, y: 338, range: 48, ox: 0, oy: 0 }, { id: 'cabin', x: 626, y: 402, range: 24, ox: 0, oy: 0 }];
+  R.inter = INTER; R.lobby = LOBBY_PROPS;
   function enterLobby() {
     C.resetWorld(); R.scene = 'lobby';
     Object.assign(W.g, { game_state: 'start', in_combat: false, in_lobby: true, room_width: 1024, room_height: 704, circle_x: 512, circle_y: 352, circle_range: 0 });   // o_lobby_setup_Create_0 L4–15
@@ -60,7 +61,7 @@
     C.resetWorld(); R.scene = 'game';
     const L = R.L = W.level = G.newLevel();
     Object.assign(W.g, { game_state: 'start', in_combat: true, in_lobby: false, room_width: 960, room_height: 640, circle_x: 480, circle_y: 320, circle_range: 0, circle_range_goal: 110,   // Create L37–51
-      completion_time: 0, total_time: 0, waves_survived: 0, enemies_killed: 0, coins_gathered: 0 });
+      completion_time: 0, total_time: 0, waves_survived: 0, enemies_killed: 0, coins_gathered: 0, flow: false });
     L.circle_range_spd = 0; L.circle_offset = 0;
     G.CAM.x = 480; G.CAM.y = 320; G.CAM.size = 1; G.CAM.state = 1;
     C.setWorldCollision(() => false); RatsActors.setWorldBlocked(() => false);
@@ -99,7 +100,8 @@
     L.title_letters_shake_time += 4;
     if (L.title_delay_white > 0) L.title_delay_white--;
     L.lerp_ui = P && P.state !== 'entrance' ? lerp(L.lerp_ui, 1, .1) : L.lerp_ui;
-    const lc = L.lerp_cards; L.lerp_cards = st === 'reward' ? lerp(lc, 1, .1 + .2 * lc) : lerp(lc, 0, .1 + .2 * (1 - lc));   // Draw_74 L24–25
+    if (L.endless_time && !W.g.pause && ++L.endless_time > 230) L.endless_time = 0;
+    const lc = L.lerp_cards; L.lerp_cards = st === 'reward' && !W.g.flow ? lerp(lc, 1, .1 + .2 * lc) : lerp(lc, 0, .1 + .2 * (1 - lc));   // Draw_74 L24–25
     if (I.pause && !['won', 'lost'].includes(st)) W.g.pause = !W.g.pause;
     if (W.g.pause) { RatsPause.step(I); return; }
 
@@ -110,11 +112,12 @@
         if (ready && L.lerp_ui > .1) { if (L.reward_number <= 0 && U.state.options.length === 0) setState(L, 'combat'); else { setState(L, 'reward'); L.reward_setup = true; L.reward_pitch = 0; } }
         break; }
       case 'combat': combatStep(L); break;
-      case 'reward': rewardStep(L, I); break;
+      case 'reward': if (W.g.flow) flowNext(L); else rewardStep(L, I); break;
       case 'combat setup': {   // L998–1029
         L.wave_progress = lerp(L.wave_progress, 0, .01 + .5 * (1 - L.wave_progress));
         if (L.wave_progress <= 1e-5) {
           L.wave_index += 1; W.g.wave_index = L.wave_index; setState(L, 'combat');
+          if (L.wave_index === L.wave_number_limit) { L.endless_time = 1; S('win_title'); C.screen_shake(8, .9); }   // 마지막 카드를 고른 뒤 「여기부터 무한 모드」
           if (!L.has_completed_main_waves) { L.title_spring_xscl = 1.4; L.title_spring_yscl = .7; L.title_letters_shake = true; L.title_letters_shake_len = 4; } else L.title_spring_xscl = 1.2;
           L.wave_progress_number_xscl = 1.2; L.wave_progress_number_yscl = 1.2; L.wave_progress = 0;
         }
@@ -154,13 +157,19 @@
       L.wave_progress = L.last_wave_progress = L.wave_progress_goal = 1; L.delay_wave_progress = 0;
       L.wave_progress_number_delay_white = 24; L.wave_progress_number_xscl = 2.75; L.wave_progress_number_yscl = 1.15;
       S('wave_clear');
-      RatsActors.clear_enemies();
+      const flow = L.wave_index >= L.wave_number_limit && L.wave_index < L.waves.length - 1;   // 31웨이브부터: 적을 두고 그대로 이어 간다
+      if (!flow) RatsActors.clear_enemies();
       W.g.waves_survived += 1; G.SAVE.best_waves_survived = Math.max(G.SAVE.best_waves_survived, W.g.waves_survived);
       if (L.wave_index + 1 >= L.wave_number_limit) L.has_completed_main_waves = true;       // L714: 30웨이브 완주 표시(계속 무한 모드)
       if (L.wave_index >= L.waves.length - 1) { setState(L, 'won'); end_run(L, 'won'); }   // L685–705: 99웨이브 뒤 승리
       else { setState(L, 'reward'); L.reward_pitch = 0; L.reward_setup = true; L.reward_number = 1; L.is_rolling = false; G.save();   // L748–754
-        L.card_roll_number_available = W.player.final_bonus_rolls_number; if (window.RatsTalents) RatsTalents.onWaveEnd(L); }
+        L.card_roll_number_available = W.player.final_bonus_rolls_number; if (window.RatsTalents) RatsTalents.onWaveEnd(L); W.g.flow = flow; }
     }
+  }
+  function flowNext(L) {   // 무한 모드: 'reward' 상태는 재능·한시 카드가 웨이브 끝을 알아채도록 한 틱만 지나간다
+    W.g.flow = false; const nw = L.waves[L.wave_index + 1]; W.g.enemy_health_increase = nw.health_increase; W.g.enemy_speed_increase = nw.speed_increase; L.reward_setup = false; L.reward_number = 0; L.wave_index += 1; W.g.wave_index = L.wave_index; setState(L, 'combat');
+    L.wave_progress = L.last_wave_progress = L.wave_progress_goal = 0; L.title_spring_xscl = 1.4; L.title_spring_yscl = .7; L.title_letters_shake = true; L.title_letters_shake_len = 4;
+    combatStep(L);
   }
   // ---- 보상 카드 (L806–988, create_cards anon@9194) ------------------------------------------------
   function rewardStep(L, I) {
@@ -256,7 +265,7 @@
     L.lerp_results = lerp(L.lerp_results, 1, .1 + .2 * L.lerp_results); L.delay_show_results++;   // L417–418
     let t = 20, all = true;
     for (const r of L.results) { if (r.hidden) continue; if (L.delay_show_results >= t + 60 && !r.shown) { r.shown = true; r.lerp_in = 1; r.xscl = 1.2; r.yscl = .7; S(r.is_record ? 'upgrade_rare_pops' : 'coin_tick_up'); if (r.is_record) { r.xscl = r.yscl = 1.4; C.screen_shake(6, .8); } } if (!r.shown) all = false; t += 6 * (1 + 2 * (r.is_record ? 1 : 0)); r.xscl = lerp(r.xscl, 1, .2); r.yscl = lerp(r.yscl, 1, .2); }
-    if (all) { L.press_restart_delay--; if (L.press_restart_delay <= 0) { if (I.card_up || I.card_left) L.button_sel = 0; if (I.card_down || I.card_right) L.button_sel = 1; if (I.enter) RatsMain.goto(L.button_sel === 0 ? 'game' : 'lobby'); } }
+    if (all) { L.press_restart_delay--; if (L.press_restart_delay <= 0) { if (I.click) { const h = UI.hit(L.hits, I); if (h == null) I.enter = false; else L.button_sel = h; } if (I.card_up || I.card_left) L.button_sel = 0; if (I.card_down || I.card_right) L.button_sel = 1; if (I.enter) RatsMain.goto(L.button_sel === 0 ? 'game' : 'lobby'); } }
   }
 
   function tick() {
@@ -266,6 +275,7 @@
 
   // ---- 그리기 ---------------------------------------------------------------------------------
   function drawWorld(g, cam) {
+    if (cam.gl) { RatsGL.overlay(g); return; }
     if (R.scene === 'lobby') drawLobbyFloor(g, cam); else drawArenaFloor(g, cam);
     RatsActors.drawEntities(g, cam, R.scene === 'lobby' ? lobbyProps() : []);
   }
@@ -276,7 +286,7 @@
   const outlineCache = new Map();
   function outline(g, s, x, y) {   // 선택 테두리 (par_interactable_Draw_0 셰이더 대신 흰 테두리 미리 굽기)
     let o = outlineCache.get(s);
-    if (!o) { o = A.bake(s.width + 2, s.height + 2, q => { q.drawImage(s, 1, 1); }, { outlineColor: '#ffffff' }); outlineCache.set(s, o); }
+    if (!o) { o = A.bake(s.lw + 2, s.lh + 2, q => { q.drawImage(s, 1, 1); }, { outlineColor: '#ffffff' }); outlineCache.set(s, o); }
     g.drawImage(o, x - 1, y - 1); g.drawImage(s, x, y);
   }
   function tile(g, img, cam, alpha = 1) { const p = g.createPattern(img, 'repeat'); g.globalAlpha = alpha; g.fillStyle = p; g.fillRect(Math.floor(cam.x / 64) * 64 - 64, Math.floor(cam.y / 64) * 64 - 64, cam.w + 192, cam.h + 192); g.globalAlpha = 1; }
@@ -300,23 +310,22 @@
       RatsLobbyUI.drawHUD(g, u, Wd, Ht, t, INTER, R.ui); if (R.ui) RatsLobbyUI.draw(g, R.ui, u, Wd, Ht, t);
       if (R.unlocked && R.unlocked.length && (R.unlock_t = (R.unlock_t || 0) + 1) < 360) {   // 해금 알림 (o_control_Draw_64: 위에서 내려옴)
         const k = Math.min(1, R.unlock_t / 30), y = 32 * u - 96 * u * (1 - k);
-        R.unlocked.forEach((c, i) => UI.textOutline(g, Wd / 2, y + i * 22 * u, '🎉 ' + UI.T(G.CHAR[c].name) + ' 해금! (오두막에서 고르기)', 12 * u, '#ffd25c', '#1d1630'));
+        R.unlocked.forEach((c, i) => UI.textOutline(g, Wd / 2, y + i * 22 * u, UI.T(G.CHAR[c].name) + ' 해금! 오두막에서 고를 수 있어요', 12 * u, '#ffd25c', '#1d1630'));
       }
       return;
     }
     const L = R.L; if (!L) return;
     L.game_ui_y = Math.floor((Ht - 32 * u + 32 * u * (1 - L.lerp_ui)) / u) * u;
-    RatsActors.drawPlayerHUD(g, u, Wd, Ht, t, L);
+    if (L.lerp_end_game < .3) RatsActors.drawPlayerHUD(g, u, Wd, Ht, t, L);
     UI.drawDarken(g, L, Wd, Ht);
-    UI.drawTitle(g, L, u, Wd, Ht, t);
-    UI.drawWaveBar(g, L, u, Wd, Ht);
+    if (L.lerp_end_game < .3) { UI.drawTitle(g, L, u, Wd, Ht, t); UI.drawWaveBar(g, L, u, Wd, Ht); if (L.endless_time) UI.drawEndless(g, L.endless_time, u, Wd, Ht); }
     UI.drawCards(g, L, u, Wd, Ht, t);
     UI.drawDescription(g, L.desc, u, t);
     UI.drawEndScreen(g, L, u, Wd, Ht, t);
     if (L.show_end_results && L.press_restart_delay <= 0) {
-      ['retry_button', 'lobby_button'].forEach((k, i) => UI.textOutline(g, Wd / 2, Ht / 2 + 36 * u + i * 20 * u + 60 * u, (L.button_sel === i ? '▶ ' : '') + UI.T(k), 11 * u, L.button_sel === i ? '#ffffff' : '#aaaaaa'));
+L.hits = ['retry_button', 'lobby_button'].map((k, i) => UI.btn(g, Wd / 2 + (i ? 1 : -1) * 66 * u, L.end_y || Ht / 2 + 110 * u, 124 * u, 26 * u, UI.T(k), L.button_sel === i, u, i));
     }
-    if (W.g.pause) RatsPause.draw(g, u, Wd, Ht);
+    if (W.g.pause) RatsPause.draw(g, u, Wd, Ht); else if (UI.touch && L.lerp_end_game < .3) UI.btn(g, Wd - 22 * u, 20 * u, 26 * u, 22 * u, 'Ⅱ', false, u);
   }
 
   window.RatsWorld = { enterLobby, enterGame, tick, drawWorld, drawGUI, R, end_run: how => R.L && (W.g.game_state = how, end_run(R.L, how)) };

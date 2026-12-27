@@ -28,14 +28,14 @@
   const T = {
     white: [
       ['white_tup_01', null, 0, 0, 0, 'roll', e => { e.roll_number = 1; }, (e, p) => { p.final_bonus_rolls_number += e.roll_number; }, e => [int(e.roll_number)]],
-      ['white_tup_02', 'white_tup_01', 1, 0, 56, 'plus', e => { e.on_game_start = true; }, (e, p) => arm(e, () => { const lv = L(); lv.wave_index--; lv.reward_number++; lv.card_roll_number_available = W.player.final_bonus_rolls_number; })],
+      ['white_tup_02', 'white_tup_01', 1, 0, 56, 'cards', e => { e.on_game_start = true; }, (e, p) => arm(e, () => { const lv = L(); lv.wave_index--; lv.reward_number++; lv.card_roll_number_available = W.player.final_bonus_rolls_number; })],
       ['white_tup_03', 'white_tup_02', 2, 0, 112, 'gun', e => { e.damage_amount = .5; }, (e, p) => { p.final_bonus_damage += e.damage_amount; }, e => [pct(e.damage_amount)]],
       ['white_tup_03_01_01', 'white_tup_03', 3, -98, 168, 'roll', e => { e.extra_roll_chance = 20; e.has_added_callback = false; }, (e) => { if (!e.has_added_callback && L()) { L().roll_callbacks.push(() => { if (get_chance(e.extra_roll_chance)) L().card_roll_number_available++; }); e.has_added_callback = true; } }, e => [pr(e.extra_roll_chance)]],
       ['white_tup_03_02_01', 'white_tup_03', 3, 0, 168, 'cheese', e => { e.buff_amount = .5; }, (e, p) => { p.final_bonus_money += e.buff_amount; }, e => [pct(e.buff_amount)]],
-      ['white_tup_03_03_01', 'white_tup_03', 3, 98, 168, 'plus', e => { e.can_trigger = false; e.has_triggered = false; e.waves = [9, 19, 30]; }, extraRewardStep, e => [e.waves.join(', ')]],
+      ['white_tup_03_03_01', 'white_tup_03', 3, 98, 168, 'cards', e => { e.can_trigger = false; e.has_triggered = false; e.waves = [9, 19, 30]; }, extraRewardStep, e => [e.waves.join(', ')]],
       ['white_tup_03_01_02', 'white_tup_03_01_01', 4, -98, 224, 'gun', e => { e.per_roll_buff = .02; }, (e, p) => { p.final_bonus_damage += e.per_roll_buff * p.rolled_this_level; p.final_bonus_reload_time += e.per_roll_buff * p.rolled_this_level; }, e => [pct(e.per_roll_buff)]],
-      ['white_tup_03_02_02', 'white_tup_03_02_01', 4, 0, 224, 'plus', e => { e.buff_amount = 1; }, (e, p) => { p.final_bonus_upgrade_options += e.buff_amount; p.final_bonus_rolls_number += e.buff_amount; }, e => [int(e.buff_amount)]],
-      ['white_tup_03_03_02', 'white_tup_03_03_01', 4, 98, 224, 'plus', e => { e.can_trigger = false; e.has_triggered = false; e.waves = [5, 15, 25]; }, extraRewardStep, e => [e.waves.join(', ')]],
+      ['white_tup_03_02_02', 'white_tup_03_02_01', 4, 0, 224, 'cards', e => { e.buff_amount = 1; }, (e, p) => { p.final_bonus_upgrade_options += e.buff_amount; p.final_bonus_rolls_number += e.buff_amount; }, e => [int(e.buff_amount)]],
+      ['white_tup_03_03_02', 'white_tup_03_03_01', 4, 98, 224, 'cards', e => { e.can_trigger = false; e.has_triggered = false; e.waves = [5, 15, 25]; }, extraRewardStep, e => [e.waves.join(', ')]],
       ['white_tup_03_01_02_01_01', 'white_tup_03_01_02', 5, -130.67, 280, 'roll', e => { e.roll_buff = 4; e.wave_duration_buff = 4; }, (e, p) => { if (inCombat() && W.g.wave_index + 1 <= e.wave_duration_buff) p.final_bonus_rolls_number += e.roll_buff; }, e => [int(e.roll_buff), int(e.wave_duration_buff)]],   // 원작 버그 수정: 원작은 3 으로 비교(anon@7108) → 설명대로 4
       ['white_tup_03_01_02_02_01', 'white_tup_03_01_02', 5, -65.33, 280, 'roll', e => { e.roll_buff = 6; e.wave_duration_buff = 6; e.total_waves = -1; }, (e, p) => { if (L()) { if (e.total_waves === -1) e.total_waves = L().wave_number_limit; if (W.g.wave_index >= e.total_waves - e.wave_duration_buff) p.final_bonus_rolls_number += e.roll_buff; } }, e => [int(e.roll_buff), int(e.wave_duration_buff)]],
       ['white_tup_03_02_03', 'white_tup_03_02_02', 5, 0, 280, 'up', e => { e.wave_number = 3; e.buff_amount = .25; e.can_add_buff = false; e.buffs = ['final_bonus_damage', 'final_bonus_fire_rate', 'final_bonus_reload_time', 'final_bonus_ammo', 'final_bonus_critical_damage']; e.state = [0, 0, 0, 0, 0]; },
@@ -145,7 +145,9 @@
   // ---- 오두막 재능 화면 ------------------------------------------------------------------------
   function stepTree(ui, I) {
     const ck = G.SAVE.character_selected, t = TREES[ck];
-    if (I.back) { ui.mode = 'chars'; S('click'); return; }
+    if (I.click && UI.hit(ui.hits, I) === 'close') I.back = true;
+    if (I.back) { ui.mode = 'chars'; ui.hits = []; S('click'); return; }
+    const pk = UI.press(ui.hits); if (G.TOUCH.active) { if (!ui._down) { ui._down = 1; ui._was = pk === 'n' + ui.tsel; if (pk && pk[0] === 'n' && !ui._was) { ui.tsel = +pk.slice(1); S('upgrade_hover'); } } if (!pk || pk === 'close') I.enter_held = false; } else ui._down = 0;
     let cur = t[ui.tsel] || t[0];
     const pick = (dx, dy) => { const rowY = cur.depthy + dy; let cand = t.filter(n => n.depthy === rowY); if (!cand.length) return; if (dy === 0) { cand = cand.filter(n => Math.sign(n.x - cur.x) === dx); if (!cand.length) return; } cand.sort((a, b) => Math.abs(a.x - cur.x) - Math.abs(b.x - cur.x)); ui.tsel = t.indexOf(cand[0]); S('upgrade_hover'); };
     if (I.card_left) pick(-1, 0); if (I.card_right) pick(1, 0); if (I.card_up) pick(0, -1); if (I.card_down) pick(0, 1);
@@ -157,26 +159,27 @@
     if (canBuy && held) { if ((ui.delay_buy = (ui.delay_buy || 0) + 1) - 1 >= 8) { ui.lerp_buy = GM.lerp(ui.lerp_buy || 0, 1, .2 - .15 * (ui.lerp_buy || 0)); if (ui.lerp_buy >= .99) {   // buy_skill (anon@3806)
       G.SAVE.coins -= cur.price; G.SAVE.spent_coins += cur.price; s.is_bought = true; equipPath(ck, cur); refreshPlayer(); S('buy'); C.screen_shake(6, .8); ui.buy_lock = true; ui.equip_lock = true; ui.lerp_buy = 0; ui.delay_buy = 0; } } }
     else { ui.delay_buy = 0; ui.lerp_buy = GM.lerp(ui.lerp_buy || 0, 0, .3); }
+    if (I.click && !released && ui._was && s.is_bought && UI.hit(ui.hits, I) === 'n' + ui.tsel) { if (s.is_equipped) unequipSub(ck, cur); else equipPath(ck, cur); refreshPlayer(); S('select'); }
     ui._held = held;
   }
   function drawTree(g, ui, s, X0, Y0, Wp, Hp, a, t) {
     const ck = G.SAVE.character_selected, tr = TREES[ck], ox = X0 + 200 * s, oy = Y0 + 44 * s, ts = .84;   // 6줄 × 56 이 패널에 들어가도록 축소
-    UI.textOutline(g, ox, Y0 + 26 * s, UI.T(G.CHAR[ck].name), 12 * s, '#ffd25c', '#1d1630', a);
-    for (const n of tr) if (n.par) { g.strokeStyle = st(ck, n).is_equipped ? '#ffd25c' : '#5a4a8a'; g.lineWidth = 2 * s; g.beginPath(); g.moveTo(ox + n.par.x * ts * s, oy + (n.par.y * ts + 20) * s); g.lineTo(ox + n.x * ts * s, oy + (n.y * ts + 20) * s); g.stroke(); }
+    ui.hits = []; UI.coin(g, X0 + 30 * s, Y0 + 26 * s, String(G.SAVE.coins), 12 * s, '#ffe14d', a); UI.textOutline(g, X0 + 470 * s, Y0 + 28 * s, UI.who(G.CHAR[ck]) + '의 재능', 15 * s, '#ffd25c', '#1d1630', a);
+    for (const n of tr) if (n.par) { g.strokeStyle = st(ck, n).is_equipped ? '#ffd25c' : '#5a4a8a'; g.lineCap = 'round'; g.lineWidth = 4 * s; g.beginPath(); g.moveTo(ox + n.par.x * ts * s, oy + (n.par.y * ts + 20) * s); g.lineTo(ox + n.x * ts * s, oy + (n.y * ts + 20) * s); g.stroke(); }
     tr.forEach((n, i) => {
       const x = ox + n.x * ts * s, y = oy + (n.y * ts + 20) * s, sv = st(ck, n), un = isUnlocked(ck, n), sel = i === ui.tsel;
-      UI.rr(g, x - 20 * s, y - 20 * s, 40 * s, 40 * s, 8 * s, sv.is_equipped ? '#c88a1c' : sv.is_bought ? '#6b5a9a' : un ? '#3b2f66' : '#241c40');
+      ui.hits.push({ x: x - 22 * s, y: y - 22 * s, w: 44 * s, h: 44 * s, k: 'n' + i }); UI.rr(g, x - 20 * s, y - 18 * s, 40 * s, 40 * s, 11 * s, 'rgba(8,4,24,.6)'); UI.rr(g, x - 20 * s, y - 20 * s, 40 * s, 40 * s, 11 * s, sv.is_equipped ? '#ff9a3c' : sv.is_bought ? '#8472cc' : un ? '#54469a' : '#2c2256'); UI.rr(g, x - 17 * s, y - 18 * s, 34 * s, 15 * s, 8 * s, 'rgba(255,255,255,.13)');
       g.save(); g.translate(x, y); g.scale(s, s); g.globalAlpha = a * (un || sv.is_bought ? 1 : .35); g.drawImage(A.iconSprite('talent_' + n.icon), -16, -16); g.restore(); g.globalAlpha = a;
       if (sel) { g.strokeStyle = '#ffffff'; g.lineWidth = 2 * s; g.beginPath(); g.roundRect(x - 23 * s, y - 23 * s, 46 * s, 46 * s, 10 * s); g.stroke(); if (ui.lerp_buy > .01) { g.fillStyle = '#ffd25c'; g.fillRect(x - 18 * s, y + 16 * s, 36 * s * ui.lerp_buy, 3 * s); } }
     });
     const n = tr[ui.tsel] || tr[0], sv = st(ck, n);
     const lines = UI.fmt(UI.T(n.name), (() => { const e = {}; n.create(e); return n.special(e); })()).split('\n');
     const px = X0 + 380 * s, py = Y0 + 70 * s;
-    UI.panel(g, px - 8 * s, py - 14 * s, 240 * s, (lines.length * 14 + 40) * s, .9 * a);
-    lines.forEach((l, k) => UI.drawRich(g, px, py + k * 14 * s, l.replace(/^- /, ''), 9 * s, a, 'left', t));
-    const status = sv.is_equipped ? '장착 중 · Enter 로 해제' : sv.is_bought ? '보유 · Enter 로 장착' : !isUnlocked(ck, n) ? '윗칸을 먼저 사세요' : `🧀 ${n.price} · Enter 길게 눌러 사기`;
-    UI.textOutline(g, px, py + (lines.length * 14 + 8) * s, status, 9 * s, sv.is_equipped ? '#ffd25c' : '#ffffff', '#1d1630', a, 'left');
-    UI.textOutline(g, X0 + Wp / 2, Y0 + Hp - 16 * s, '방향키 이동 · Esc 뒤로 · 한 줄(뿌리→고른 칸)만 장착됩니다', 8 * s, '#bbb0dd', '#1d1630', a);
+    g.globalAlpha = a; UI.rr(g, px - 12 * s, py - 18 * s, 244 * s, (lines.length * 15 + 62) * s, 12 * s, 'rgba(14,8,40,.55)');
+    lines.forEach((l, k) => { l = l.replace(/^- /, ''); let z = 10 * s; const w = UI.richWidth(g, UI.parseRich(l), z); if (w > 222 * s) z *= 222 * s / w; UI.drawRich(g, px, py + k * 15 * s, l, z, a, 'left', t); });
+    const buy = !sv.is_bought && isUnlocked(ck, n), can = buy && n.price <= G.SAVE.coins, status = sv.is_equipped ? '쓰는 중 · 눌러서 쉬기' : sv.is_bought ? '눌러서 쓰기' : !buy ? '이어진 앞칸이 먼저예요' : can ? `꾹 눌러 사기 · ${n.price}` : `치즈가 모자라요 · ${n.price}`;
+    ui.hits.push(UI.btn(g, px + 95 * s, py + (lines.length * 15 + 20) * s, 190 * s, 26 * s, status, sv.is_bought || can, s, 'n' + ui.tsel), UI.btn(g, X0 + Wp - 28 * s, Y0 + 26 * s, 26 * s, 22 * s, '✕', false, s, 'close'));
+    UI.textOutline(g, X0 + 490 * s, Y0 + Hp - 24 * s, (UI.touch ? '' : '방향키 고르기 · Esc 뒤로 · ') + '이어진 한 줄만 쓸 수 있어요', 8 * s, '#c3b9e6', '#1d1630', a);
   }
 
   window.RatsTalents = { TREES, equipAll, stepTree, drawTree, onWaveEnd() {} };

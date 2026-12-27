@@ -42,7 +42,7 @@
     if (e.delay_white > 0) e.delay_white -= e.white_speed;
   }
   // move_with_collision(h, v, [own object]) — 적은 같은 종류끼리만 막힘 (weapons_damage.md §4a–b)
-  function blockedOwn(e, x, y) { for (const o of W.inst) if (o !== e && o.alive && o.type === 1 && o.etype === e.etype && GM.overlap(e, x, y, o)) return true; return false; }
+  function blockedOwn(e, x, y) { return GM.blocks(e, x, y, W.inst); }
   function stepMoveOwn(e, h, v) {
     if (!blockedOwn(e, e.x + h, e.y + v)) { e.x += h; e.y += v; return false; }
     if (Math.abs(h) > 1 || Math.abs(v) > 1) {
@@ -126,7 +126,7 @@
       if (p.state !== 'dead') p.star_time += 2;                                                                       // L195
       p.star_final_fire_rate = p.star_fire_rate / (1 + p.final_bonus_star_fire_rate);                                 // L197
       if (p.star_delay_fire_rate >= p.star_final_fire_rate) resetStars(p); else p.star_delay_fire_rate++;             // L198–199
-      if (W.g.game_state !== 'combat') resetStars(p);                                                                 // L201
+      if (W.g.game_state !== 'combat' && !W.g.flow) resetStars(p);                                                                 // L201
       p.has_just_been_hit = false;                                                                                    // L215
     },
     step(p) {   // par_player_Step_0
@@ -253,7 +253,8 @@
       if (W.g.pause) return;
       const T = ETYPE[e.etype], P = W.player;
       entityStep(e);
-      const lifeNew = e.life_start * (1 + e.health_increase + (W.g.enemy_health_increase || 0));   // L12
+      if (e.wave_hp == null) e.wave_hp = W.g.enemy_health_increase || 0;   // 무한 모드에서 웨이브가 바뀌어도 남은 적의 체력이 다시 차지 않게, 나온 웨이브의 값을 지닌다
+      const lifeNew = e.life_start * (1 + e.health_increase + (W.g.wave_index >= 30 ? e.wave_hp : W.g.enemy_health_increase || 0));   // L12
       if (lifeNew !== e.life_max) { e.life_max = lifeNew; e.life = e.life_max; }
       e.vel_max = e.vel_start * Math.max(1 + e.speed_increase + (W.g.enemy_speed_increase || 0), .15);   // L19
       e.vel_max *= 1 - Math.min(.85, e.slow_increase + W.g.enemy_slow_increase);                // L20
@@ -307,7 +308,7 @@
   }
   function enemyDie(e) {   // anon@2421
     S('enemy_death');
-    if (W.g.game_state === 'combat') { W.g.enemies_killed = (W.g.enemies_killed || 0) + 1; }
+    if (W.g.game_state === 'combat' || W.g.flow) { W.g.enemies_killed = (W.g.enemies_killed || 0) + 1; }
     C.vfx('s_enemy_death_explosion', e.x, e.y, e.depth - 4, { image_speed: 1 });
   }
   function clear_enemies() {   // anon@6197 L263–277
@@ -317,7 +318,7 @@
 
   // ---- 그리기 ---------------------------------------------------------------------------------
   function drawShadow(g, x, y, len, a) { if (a <= 0) return; g.globalAlpha = .28 * a; g.fillStyle = '#0d0820'; g.beginPath(); g.ellipse(x, y, len / 2, Math.max(2, len / 8), 0, 0, Math.PI * 2); g.fill(); g.globalAlpha = 1; }
-  function whiteOf(img) { if (!img._white) { img._white = A.bake(img.width, img.height, q => { q.drawImage(img, 0, 0); q.globalCompositeOperation = 'source-in'; q.fillStyle = '#fff'; q.fillRect(0, 0, img.width, img.height); }, { outline: false, cut: 1 }); } return img._white; }
+  function whiteOf(img) { if (!img._white) { img._white = A.bake(img.lw, img.lh, q => { q.drawImage(img, 0, 0); q.globalCompositeOperation = 'source-in'; q.fillStyle = '#fff'; q.fillRect(0, 0, img.lw, img.lh); }, { outline: false, cut: 1 }); } return img._white; }
   function drawSpriteAt(g, img, ox, oy, x, y, sx, sy, ang, alpha, white) {
     g.save(); g.translate(Math.round(x), Math.round(y)); if (ang) g.rotate(-ang * Math.PI / 180); g.scale(sx, sy); g.globalAlpha = alpha;
     g.drawImage(img, -ox, -oy); if (white > 0) { g.globalAlpha = alpha * Math.min(1, white); g.drawImage(whiteOf(img), -ox, -oy); }
@@ -414,7 +415,7 @@
     const hy = gy - 13 * u;                                                                 // L7–8
     const hw = 26 * u, gap = 2 * u, pad = 10 * u, n = P.hearts.length, total = hw * n + gap * (n - 1) + pad, x0 = gx - total / 2;   // L24–29
     g.globalAlpha = a;
-    if (n) { g.fillStyle = 'rgba(29,22,48,.85)'; g.beginPath(); g.roundRect(x0, hy - 8 * u, total, 16 * u, 6 * u); g.fill(); }   // s_health_bg
+    if (n) { const dk = !!L, y0 = hy - 11 * u; g.fillStyle = dk ? 'rgba(24,15,50,.96)' : 'rgba(29,22,48,.85)'; g.beginPath(); if (dk) { const w2 = Math.max(total + 8 * u, 212 * u); g.roundRect(gx - w2 / 2, y0, w2, 33 * u, 9 * u); g.fill(); g.lineWidth = 1.2 * u; g.strokeStyle = '#7b6bc4'; g.stroke(); } else { g.roundRect(x0, hy - 8 * u, total, 16 * u, 6 * u); g.fill(); } }   // s_health_bg
     P.hearts.forEach((h, i) => {
       const x = x0 + pad / 2 + hw / 2 + (hw + gap) * i, w = dcos(t / 4 + 40 * i), y = hy + (-2 - w) * u * .5;
       g.save(); g.translate(x, y); g.rotate(-h.angle * Math.PI / 180); g.scale(u * h.xscl, u * h.yscl);

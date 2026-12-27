@@ -4,7 +4,7 @@
   'use strict';
   const { lerp, clamp, dcos } = GM;
   const G = RatsGame, UI = RatsUI, A = RatsArt, S = n => RatsSound.play(n);
-  const T = UI.T;
+  const T = UI.T, ICON = {};
 
   // ---- 컴퓨터 -------------------------------------------------------------------------------
   function openComputer() {   // open_ui (UA@1410)
@@ -27,8 +27,10 @@
   function stepComputer(ui, I) {
     ui.lerp = ui.closing ? lerp(ui.lerp, 0, .1 + .2 * (1 - ui.lerp)) : lerp(ui.lerp, 1, .1 + .15 * ui.lerp);
     if (ui.closing) { if (ui.lerp < .01) ui.closed = true; return; }
-    if (I.back || I.interact && !I.enter_held && false) { ui.closing = true; S('click'); return; }
-    if (I.back) { ui.closing = true; return; }
+    if (I.click && UI.hit(ui.hits, I) === 'close') I.back = true;
+    if (I.back) { ui.closing = true; S('click'); return; }
+    // 손가락·마우스: 누르면 고르고, 이미 고른 것을 톡 누르면 장착을 바꾸고, 꾹 누르면 산다
+    const pk = UI.press(ui.hits); if (G.TOUCH.active) { if (!ui._down) { ui._down = 1; ui._was = pk && pk === 'c' + ui.sy + ui.sx; if (pk && pk[0] === 'c' && pk !== 'close' && !ui._was) { ui.sy = +pk[1]; ui.sx = +pk[2]; S('upgrade_hover'); } } if (!pk || pk === 'close') I.enter_held = false; } else ui._down = 0;
     const dx = I.card_right - I.card_left, dy = I.card_down - I.card_up;                     // UAS L168–172
     if (dx || dy) { ui.sx = clamp(ui.sx + dx, 0, G.MAIN[clamp(ui.sy + dy, 0, 2)].length - 1); ui.sy = clamp(ui.sy + dy, 0, 2); S('upgrade_hover'); }
     const cur = ui.cards.find(c => c.i === ui.sy && c.j === ui.sx);
@@ -48,6 +50,7 @@
       if (cur.can_buy && enter) { if (cur.delay_upgrading++ >= HOLD) { if (cur.lerp_upgrade >= .99) buy(ui, cur); cur.is_upgrading = true; cur.lerp_upgrade = lerp(cur.lerp_upgrade, 1, .2 - .15 * cur.lerp_upgrade); if (RatsCombat.W.frame % 5 === 0) S('coin_tick_up'); } }   // L224–231
       else { if (!enter) cur.buy_lock = false; cur.delay_upgrading = 0; }
     }
+    if (cur && I.click && !released && ui._was && UI.hit(ui.hits, I) === 'c' + ui.sy + ui.sx && cur.u.level > 0) { if (cur.is_equipped) unequip(ui, cur); else equip(ui, cur); }
     ui._held = enter;
   }
   function drawComputer(g, ui, s, Wd, Ht, t) {   // UAD (meta.md §2.5)
@@ -55,30 +58,27 @@
     const Wp = 640 * s, Hp = 360 * s, X0 = (Wd - Wp) / 2, Y0 = (Ht - Hp) / 2 + 40 * s * (1 - a);
     g.fillStyle = `rgba(0,0,0,${.3 * a})`; g.fillRect(0, 0, Wd, Ht);
     g.globalAlpha = a;
-    // s_computer_bg 대신: 초록 화면 모니터 틀
-    UI.rr(g, X0 + 8 * s, Y0 + 8 * s, Wp - 16 * s, Hp - 16 * s, 18 * s, '#a7b8c9'); UI.rr(g, X0 + 20 * s, Y0 + 20 * s, Wp - 40 * s, Hp - 40 * s, 10 * s, '#0f5a35');
-    g.fillStyle = 'rgba(255,255,255,.04)'; for (let y = Y0 + 20 * s; y < Y0 + Hp - 20 * s; y += 3 * s) g.fillRect(X0 + 20 * s, y, Wp - 40 * s, s);
+    UI.sheet(g, X0 + 8 * s, Y0 + 4 * s, Wp - 16 * s, Hp - 8 * s, s); ui.hits = [];
+    UI.textOutline(g, X0 + Wp / 2 + 145 * s, Y0 + 30 * s, '강화대', 16 * s, '#ffd25c', '#1d1630', a);
     const gridW = 260 * s, gridH = 300 * s, GX = X0 + 24 * s, GY = Y0 + (Hp - gridH) / 2 - 10 * s, gapX = -12 * s, gapY = 20 * s;   // L33–45
     for (let i = 0; i < 3; i++) {
       const row = G.MAIN[i], n = row.length, rowW = 80 * s * n + gapX * (n - 1), allH = 80 * s * 3 + gapY * 3, rx = (gridW - rowW) / 2, ry = (gridH - allH) / 2;
-      const TX = GX + rx + rowW + 12 * s, TY = GY + ry + gapY - 6 * s + (gapY + 80 * s) * i;   // L68–71
-      UI.textOutline(g, TX + 40 * s, TY, T('main_upgrades_' + G.MAIN_CATS[i]), 12 * s, '#9cf2bd', '#062b18', a, 'left');
-      g.fillStyle = '#9cf2bd'; g.fillRect(TX - rowW, TY + 8 * s, rowW + 32 * s, 2 * s);
+      UI.textOutline(g, X0 + 43 * s, GY + ry + gapY * (i + 1) + 80 * (i + .5) * s - 8 * s, T('main_upgrades_' + G.MAIN_CATS[i]), 9 * s, '#6ff5d2', '#1d1630', a);   // 줄 이름은 카드 왼쪽에
       for (let j = 0; j < n; j++) {
         const c = ui.cards.find(q => q.i === i && q.j === j), u = c.u;
         const cx = GX + rx + gapX * j + 80 * (j + .5) * s, cy = GY + ry + gapY * (i + 1) + 80 * (i + .5) * s - 8 * s;   // L118–119
         const sel = ui.sx === j && ui.sy === i;
         g.save(); g.translate(cx, cy); g.scale(s * c.spring, s * (2 - c.spring)); g.globalAlpha = a * (u.level <= 0 ? .8 : 1);
         g.drawImage(A.cardSprite(u.level <= 0 ? 's_upgrade_card_02' : u.level >= u.max ? 's_upgrade_card_rare_leveled' : 's_upgrade_card_03'), -40, -40);
-        const ic = A.bake(32, 32, q => A.SYM[u.icon](q)); g.drawImage(ic, -16, -14);
+        const ic = ICON[u.icon] || (ICON[u.icon] = A.bake(32, 32, q => A.SYM[u.icon === 'plus' ? 'cards' : u.icon](q), 1)); g.drawImage(ic, -16, -14);
         if (u.level > 0) UI.textOutline(g, 0, -20, U_roman(u.level), 9, '#fff', '#1d1630', a);
         if (c.lerp_upgrade > .01) { g.globalAlpha = a * .8; g.fillStyle = '#ffd25c'; g.fillRect(-22, 26, 44 * c.lerp_upgrade, 4); }
         if (c.white > 0) { g.globalAlpha = a * c.white / 24; UI.rr(g, -24, -33, 48, 66, 6, '#fff'); }
         if (c.lerp_equipped > .02) { g.globalAlpha = a * c.lerp_equipped; g.strokeStyle = '#5be36a'; g.lineWidth = 2; g.beginPath(); g.roundRect(-26, -35, 52, 70, 8); g.stroke(); }
         if (sel) { g.globalAlpha = a; g.strokeStyle = '#ffffff'; g.lineWidth = 2; g.beginPath(); g.roundRect(-28 - dcos(t * 8) , -37, 56 + 2 * dcos(t * 8), 74, 9); g.stroke(); }
-        g.restore(); g.globalAlpha = a;
+        g.restore(); g.globalAlpha = a; ui.hits.push({ x: cx - 30 * s, y: cy - 38 * s, w: 60 * s, h: 88 * s, k: 'c' + i + j });
         const price = G.main_upgrade_get_price(u, u.level), max = u.level >= u.max;   // L293–316
-        UI.textOutline(g, cx, cy + 80 * s * .5 - 2 * s, max ? T('main_upgrades_max') : '🧀' + price, 8 * s, max ? '#7b7b7b' : price <= G.SAVE.coins ? '#0ca22c' : '#8d071c', '#ffffff', a);
+        if (max) UI.textOutline(g, cx, cy + 41 * s, T('main_upgrades_max'), 8 * s, '#ffd25c', '#1d1630', a); else UI.coin(g, cx, cy + 41 * s, String(price), 8 * s, price <= G.SAVE.coins ? '#7dffb0' : '#ff9aa8', a, 'center');
       }
     }
     // 설명 (선택 카드)
@@ -86,11 +86,13 @@
     if (c) {
       const u = c.u, lines = [`Lvl ${u.level}/${u.max}`].concat(UI.fmt(T(u.name), u.vars(u)).split('\n'));
       const x = X0 + 330 * s, y = Y0 + 70 * s;
-      UI.panel(g, x - 6 * s, y - 14 * s, 290 * s, (lines.length * 14 + 14) * s, .9 * a);
-      lines.forEach((l, k) => UI.drawRich(g, x, y + k * 14 * s, l, 9 * s, a, 'left', t));
+      g.globalAlpha = a; UI.rr(g, x - 10 * s, y - 16 * s, 284 * s, (lines.length * 15 + 56) * s, 12 * s, 'rgba(14,8,40,.55)');
+      lines.forEach((l, k) => UI.drawRich(g, x, y + k * 15 * s, l, 10 * s, a, 'left', t)); const yb = y + (lines.length * 15 + 16) * s, max = u.level >= u.max, can = !max && c.can_buy !== false && G.main_upgrade_get_price(u, u.level) <= G.SAVE.coins;
+      const b = UI.btn(g, x + 72 * s, yb, 140 * s, 24 * s, max ? '끝까지 올렸어요' : can ? '꾹 눌러 사기' : '치즈가 모자라요', can, s, 'c' + ui.sy + ui.sx); ui.hits.push(b); if (u.level > 0) UI.textOutline(g, x + 152 * s, yb, c.is_equipped ? '쓰는 중' : '쉬는 중', 9 * s, c.is_equipped ? '#7dffb0' : '#bbb0dd', '#1d1630', a, 'left');
     }
-    UI.textOutline(g, X0 + Wp - 20 * s, Y0 + Hp - 8 * s - 8 * s, T('hold_warn') + ' (Enter 길게) · Esc 닫기', 8 * s, '#c8ffd9', '#062b18', a, 'right');   // L517–522
-    UI.textOutline(g, X0 + 40 * s, Y0 + 34 * s, '🧀 ' + G.SAVE.coins, 11 * s, '#ffe14d', '#062b18', a, 'left');
+    const im = RatsGL.ok ? RatsGL.portrait(G.SAVE.character_selected) : null; if (im) { g.globalAlpha = a; const px = X0 + 472 * s, py = Y0 + 262 * s; g.fillStyle = 'rgba(14,8,40,.4)'; g.beginPath(); g.ellipse(px, py + 44 * s, 44 * s, 9 * s, 0, 0, 7); g.fill(); g.drawImage(im, px - 58 * s, py - 62 * s + dcos(t * 3) * s, 116 * s, 116 * s); }
+    UI.textOutline(g, X0 + Wp - 20 * s, Y0 + Hp - 8 * s - 8 * s, UI.touch ? '카드를 꾹 누르면 사기 · 톡 누르면 쓰기/쉬기' : '방향키 고르기 · Enter 꾹: 사기 · Enter 톡: 쓰기/쉬기 · Esc 닫기', 8 * s, '#c3b9e6', '#1d1630', a, 'right'); ui.hits.push(UI.btn(g, X0 + Wp - 28 * s, Y0 + 26 * s, 26 * s, 22 * s, '✕', false, s, 'close'));   // L517–522
+    UI.coin(g, X0 + 30 * s, Y0 + 26 * s, String(G.SAVE.coins), 12 * s, '#ffe14d', a);
     g.globalAlpha = 1;
   }
   const U_roman = n => RatsUpgrades.roman(n);
@@ -101,47 +103,44 @@
     ui.lerp = ui.closing ? lerp(ui.lerp, 0, .1 + .2 * (1 - ui.lerp)) : lerp(ui.lerp, 1, .1 + .15 * ui.lerp);
     if (ui.closing) { if (ui.lerp < .01) ui.closed = true; return; }
     if (window.RatsTalents && ui.mode === 'tree') { RatsTalents.stepTree(ui, I); return; }
+    if (I.click) { const h = UI.hit(ui.hits, I); if (h === 'close') I.back = true; else if (h == null) I.enter = false; else if (typeof h === 'number' && h !== ui.ci) { ui.ci = h; I.enter = false; S('upgrade_hover'); } }
     if (I.back) { ui.closing = true; S('click'); return; }
     if (I.card_left) { ui.ci = (ui.ci + G.CHARS.length - 1) % G.CHARS.length; S('upgrade_hover'); }
     if (I.card_right) { ui.ci = (ui.ci + 1) % G.CHARS.length; S('upgrade_hover'); }
     const ch = G.CHARS[ui.ci], unlocked = G.SAVE.characters_unlocked.includes(ch.key);
     if (I.enter && unlocked) {
       if (G.SAVE.character_selected !== ch.key) { G.SAVE.character_selected = ch.key; G.save(); S('upgrade_choose'); RatsWorld.enterLobby(); RatsWorld.R.ui = openCabin(); RatsWorld.R.ui.lerp = 1; }
-      else if (window.RatsTalents) { ui.mode = 'tree'; ui.tsel = 0; S('select'); }
+      else if (window.RatsTalents) { ui.mode = 'tree'; ui.tsel = 0; ui._held = true; ui.equip_lock = true; ui._down = 1; S('select'); }
     }
   }
   function drawCabin(g, ui, s, Wd, Ht, t) {
     if (ui.lerp <= .01) return; const a = ui.lerp; s = Math.min(s, Wd / 650, Ht / 370);
     const Wp = 640 * s, Hp = 360 * s, X0 = (Wd - Wp) / 2, Y0 = (Ht - Hp) / 2 + 40 * s * (1 - a);
     g.fillStyle = `rgba(0,0,0,${.35 * a})`; g.fillRect(0, 0, Wd, Ht); g.globalAlpha = a;
-    UI.rr(g, X0 + 8 * s, Y0 + 8 * s, Wp - 16 * s, Hp - 16 * s, 18 * s, '#f2b13a'); UI.rr(g, X0 + 18 * s, Y0 + 18 * s, Wp - 36 * s, Hp - 36 * s, 12 * s, '#2a1f45');
+    UI.sheet(g, X0 + 8 * s, Y0 + 4 * s, Wp - 16 * s, Hp - 8 * s, s); ui.hits = [];
     if (ui.mode === 'tree' && window.RatsTalents) { RatsTalents.drawTree(g, ui, s, X0, Y0, Wp, Hp, a, t); g.globalAlpha = 1; return; }
-    const n = G.CHARS.length;
+    const n = G.CHARS.length; UI.textOutline(g, X0 + Wp / 2, Y0 + 30 * s, '친구들', 16 * s, '#ffd25c', '#1d1630', a);
     G.CHARS.forEach((ch, i) => {
-      const x = X0 + Wp / 2 + (i - (n - 1) / 2) * 92 * s, y = Y0 + 120 * s, sel = i === ui.ci, un = G.SAVE.characters_unlocked.includes(ch.key);
-      UI.rr(g, x - 38 * s, y - 40 * s, 76 * s, 80 * s, 10 * s, sel ? '#4a3d7a' : '#352a5c');
-      if (G.SAVE.character_selected === ch.key) { g.strokeStyle = '#ffd25c'; g.lineWidth = 2 * s; g.beginPath(); g.roundRect(x - 38 * s, y - 40 * s, 76 * s, 80 * s, 10 * s); g.stroke(); }
-      const F = A.ratFrames(ch.key), fr = F.idle[Math.floor(t / 6) % 13];
-      g.save(); g.translate(x, y + 18 * s); g.scale(s * (sel ? 1.15 : 1), s * (sel ? 1.15 : 1)); g.globalAlpha = a * (un ? 1 : .25); g.drawImage(fr, -28, -45); g.restore(); g.globalAlpha = a;
-      if (!un) UI.textOutline(g, x, y - 6 * s, '?', 22 * s, '#ffffff');
-      UI.textOutline(g, x, y + 30 * s, un ? T(ch.name) : '???', 9 * s, sel ? '#ffffff' : '#bbb0dd');
-      if (sel) { g.fillStyle = '#fff'; g.beginPath(); g.moveTo(x - 5 * s, y - 50 * s); g.lineTo(x + 5 * s, y - 50 * s); g.lineTo(x, y - 44 * s); g.fill(); }
+      const x = X0 + Wp / 2 + (i - (n - 1) / 2) * 100 * s, y = Y0 + 128 * s - (i === ui.ci ? 5 * s : 0), sel = i === ui.ci, un = G.SAVE.characters_unlocked.includes(ch.key), use = G.SAVE.character_selected === ch.key; g.globalAlpha = a;
+      UI.rr(g, x - 46 * s, y - 62 * s, 92 * s, 128 * s, 14 * s, sel ? '#ff9a3c' : use ? '#6ff5d2' : '#5a4c9c'); UI.rr(g, x - 43 * s, y - 59 * s, 86 * s, 122 * s, 12 * s, sel ? '#5b4aa6' : '#352a68');
+      const im = RatsGL.ok ? RatsGL.portrait(ch.key) : null, bob = sel ? 1.5 * dcos(t * 5) * s : 0; if (im) { g.save(); if (!un) g.filter = 'brightness(0) opacity(.45)'; g.drawImage(im, x - 46 * s, y - 60 * s + bob, 92 * s, 92 * s); g.restore(); g.globalAlpha = a; } else { const fr = A.ratFrames(ch.key).idle[0]; g.save(); g.translate(x, y + 18 * s); g.scale(s, s); g.globalAlpha = a * (un ? 1 : .25); g.drawImage(fr, -28, -45); g.restore(); }
+      if (!un) UI.textOutline(g, x, y - 12 * s, '?', 26 * s, '#ffffff', '#1d1630', a); UI.textOutline(g, x, y + 42 * s, un ? UI.who(ch) : '???', 10 * s, '#ffffff', '#1d1630', a); if (use) UI.textOutline(g, x, y + 55 * s, '함께하는 중', 7 * s, '#6ff5d2', '#1d1630', a); ui.hits.push({ x: x - 46 * s, y: y - 62 * s, w: 92 * s, h: 128 * s, k: i });
     });
-    const ch = G.CHARS[ui.ci], un = G.SAVE.characters_unlocked.includes(ch.key);
-    const info = un ? (G.SAVE.character_selected === ch.key ? '재능 트리 보기 · Enter' : '이 쥐로 바꾸기 · Enter') : UI.fmt(T(ch.key + '_unlock'), []);
-    info.split('\n').forEach((l, k) => UI.drawRich(g, X0 + Wp / 2, Y0 + 210 * s + k * 14 * s, l, 10 * s, a, 'center', t));
-    UI.textOutline(g, X0 + Wp / 2, Y0 + Hp - 36 * s, '← → 고르기 · Esc 닫기', 8 * s, '#bbb0dd', '#1d1630', a);
-    UI.textOutline(g, X0 + 40 * s, Y0 + 34 * s, '🧀 ' + G.SAVE.coins, 11 * s, '#ffe14d', '#1d1630', a, 'left');
+    const ch = G.CHARS[ui.ci], un = G.SAVE.characters_unlocked.includes(ch.key), mine = G.SAVE.character_selected === ch.key;
+    if (un) ui.hits.push(UI.btn(g, X0 + Wp / 2, Y0 + 246 * s, 190 * s, 30 * s, (mine ? '재능 보기' : '이 친구로 바꾸기') + (UI.touch ? '' : ' · Enter'), true, s, ui.ci));
+    else UI.fmt(T(ch.key + '_unlock'), []).split('\n').forEach((l, k) => UI.drawRich(g, X0 + Wp / 2, Y0 + (238 + k * 16) * s, l, 11 * s, a, 'center', t));
+    UI.textOutline(g, X0 + Wp / 2, Y0 + Hp - 24 * s, UI.touch ? '톡 눌러 고르기' : '← → 고르기 · Esc 닫기', 8 * s, '#c3b9e6', '#1d1630', a);
+    UI.coin(g, X0 + 30 * s, Y0 + 26 * s, String(G.SAVE.coins), 12 * s, '#ffe14d', a); ui.hits.push(UI.btn(g, X0 + Wp - 28 * s, Y0 + 26 * s, 26 * s, 22 * s, '✕', false, s, 'close'));
     g.globalAlpha = 1;
   }
 
   // ---- 대기실 HUD: 상호작용 안내 + 치즈 --------------------------------------------------------------
   function drawHUD(g, u, Wd, Ht, t, inter, ui) {
+    if (ui) return;   // 패널이 열리면 뒤의 치즈·하트가 삐져나오지 않게
     const P = RatsCombat.W.player; if (P) RatsActors.drawPlayerHUD(g, u, Wd, Ht, t, null);
-    if (ui) return;
     const it = inter.find(q => q.sel); if (!it) return;
-    const label = { rocket: '로켓 타고 출발', computer: '영구 업그레이드', cabin: '캐릭터 · 재능' }[it.id];
-    UI.textOutline(g, Wd / 2, Ht - 46 * u, `[E / Space] ${label}`, 10 * u, '#ffffff', '#1d1630', it.lerp);
+    const label = { rocket: '로켓 타고 출발', computer: '강화대', cabin: '친구 · 재능' }[it.id];
+    UI.textOutline(g, Wd / 2, Ht - 46 * u, `${UI.touch ? '톡' : 'E'} · ${label}`, 12 * u, '#ffffff', '#1d1630', it.lerp);
   }
   function step(ui, I) { if (ui.kind === 'computer') stepComputer(ui, I); else stepCabin(ui, I); }
   function draw(g, ui, s, Wd, Ht, t) { if (ui.kind === 'computer') drawComputer(g, ui, s, Wd, Ht, t); else drawCabin(g, ui, s, Wd, Ht, t); }
@@ -149,17 +148,28 @@
 
   // ---- 일시정지 (o_pause, ui_flow.md §6.3) ----------------------------------------------------------
   const P = { sel: 0 };
-  function pauseItems() { return ['resume_button', 'restart_button', 'lobby_button']; }
-  window.RatsPause = {
+  const pauseItems = () => (RatsPause.menu ? [] : ['resume_button', 'restart_button', 'lobby_button']).concat(['vol_sfx', 'vol_bgm', 'fx_shake', 'fx_flash'], RatsPause.menu ? ['back_button'] : []);
+  const FXN = k => k === 'vol_sfx' ? '효과음' : k === 'vol_bgm' ? '배경음악' : k === 'fx_shake' ? '화면 흔들림: ' + (RatsGL.FX.shake ? RatsGL.FX.shake < 1 ? '약하게' : '세게' : '끔') : k === 'fx_flash' ? '번쩍임: ' + (RatsGL.FX.flash ? '켬' : '끔') : T(k);
+  const volOf = k => Math.round(RatsSound.vol[k.slice(4)] * 10); const setVol = (k, n) => { RatsSound.setVolume(k.slice(4), clamp(n, 0, 10) / 10); S('coin_collect'); };
+  window.RatsPause = { menu: false, hits: [],
+    openMenu() { this.menu = true; P.sel = 0; S('click'); },
     step(I) {
-      const items = pauseItems();
-      if (I.card_up) P.sel = (P.sel + items.length - 1) % items.length; if (I.card_down) P.sel = (P.sel + 1) % items.length;
+      const items = pauseItems(); P.sel = Math.min(P.sel, items.length - 1);
+      if (I.card_up) P.sel = (P.sel + items.length - 1) % items.length; if (I.card_down) P.sel = (P.sel + 1) % items.length; if (I.card_up || I.card_down) S('upgrade_hover');
+      let dir = I.card_right - I.card_left;
+      if (I.click) { const h = UI.hit(this.hits, I); if (h == null) I.enter = false; else { P.sel = Math.floor(h / 10); const r = this.hits.find(q => q.k === h); if (items[P.sel].startsWith('vol_')) { I.enter = false; const f = (I.mx - r.bx) / r.bw; setVol(items[P.sel], Math.round(f * 10)); } } }
+      const k = items[P.sel];
+      if (this.menu && (I.back || I.enter && k === 'back_button')) { this.menu = false; P.sel = 0; S('click'); I.enter = I.back = I.pause = false; return; }
       if (I.back && !I.pause) RatsCombat.W.g.pause = false;
-      if (I.enter) { const k = items[P.sel]; RatsCombat.W.g.pause = false; if (k === 'restart_button') RatsMain.goto('game'); else if (k === 'lobby_button') RatsMain.goto('lobby'); P.sel = 0; }
+      if (k.startsWith('vol_')) { if (I.enter) dir = volOf(k) >= 10 ? -10 : 1; if (dir) setVol(k, volOf(k) + dir); return; }
+      if ((I.enter || dir) && k.startsWith('fx_')) { const F = RatsGL.FX; if (k === 'fx_shake') F.shake = F.shake === .4 ? 1 : F.shake ? 0 : .4; else F.flash = F.flash ? 0 : 1; RatsGL.saveFX(); S('click'); return; }
+      if (I.enter) { RatsCombat.W.g.pause = false; if (k === 'restart_button') RatsMain.goto('game'); else if (k === 'lobby_button') RatsMain.goto('lobby'); P.sel = 0; }
     },
     draw(g, u, Wd, Ht) {
-      g.fillStyle = 'rgba(10,6,24,.6)'; g.fillRect(0, 0, Wd, Ht);
-      pauseItems().forEach((k, i) => UI.textOutline(g, Wd / 2, Ht / 2 - 20 * u + i * 20 * u, (P.sel === i ? '▶ ' : '') + T(k), 12 * u, P.sel === i ? '#ffffff' : '#aaaaaa', '#000000'));   // o_button 색 #FFFFFF / #AAAAAA
+      g.fillStyle = 'rgba(12,6,32,.6)'; g.fillRect(0, 0, Wd, Ht); const items = pauseItems(), s = Math.min(u, Wd / 260, Ht / (items.length * 31 + 70)), ph = (items.length * 31 + 52) * s, pw = 230 * s, x = Wd / 2, y0 = (Ht - ph) / 2; UI.sheet(g, x - pw / 2, y0, pw, ph, s);
+      UI.textOutline(g, x, y0 + 24 * s, this.menu ? '설정' : '잠깐 쉬기', 16 * s, '#ffd25c', '#1d1630');
+      this.hits = items.map((k, i) => { const y = y0 + (56 + i * 31) * s, on = P.sel === i; if (!k.startsWith('vol_')) return UI.btn(g, x, y, 196 * s, 25 * s, FXN(k), on, s, i * 10);
+        const bx = x - 14 * s, bw = 92 * s, n = volOf(k); UI.rr(g, x - 98 * s, y - 12.5 * s, 196 * s, 25 * s, 10 * s, on ? 'rgba(255,154,60,.45)' : 'rgba(255,255,255,.08)'); UI.textOutline(g, x - 88 * s, y, FXN(k), 11 * s, '#ffffff', '#1d1630', 1, 'left'); UI.rr(g, bx, y - 4 * s, bw, 8 * s, 4 * s, '#1a1238'); if (n) UI.rr(g, bx, y - 4 * s, Math.max(8 * s, bw * n / 10), 8 * s, 4 * s, '#6ff5d2'); g.fillStyle = '#fff'; g.beginPath(); g.arc(bx + bw * n / 10, y, 6 * s, 0, 7); g.fill(); return { x: x - 98 * s, y: y - 12.5 * s, w: 196 * s, h: 25 * s, k: i * 10, bx, bw }; });
     },
   };
 })();

@@ -57,11 +57,23 @@
     }
     return true;
   }
+  // 원점에서 가장 먼 모서리까지의 넉넉한 거리. 이보다 멀면 돌려도 절대 안 닿으니 네모를 만들지 않는다(결과는 그대로, 속도만)
+  const reach = (s, i) => Math.max(Math.abs(s[4] - s[2]), Math.abs(s[6] + 1 - s[2])) * Math.abs(i.image_xscale ?? 1) + Math.max(Math.abs(s[5] - s[3]), Math.abs(s[7] + 1 - s[3])) * Math.abs(i.image_yscale ?? 1);
   function overlap(a, ax, ay, b) {   // a 를 (ax,ay) 에 놓았을 때 b 와 겹치나
+    const sa = SPR[a.mask_index || a.sprite_index], sb = SPR[b.mask_index || b.sprite_index]; if (!sa || !sb) return false;
+    const far = reach(sa, a) + reach(sb, b) + .01; if (Math.abs(ax - b.x) > far || Math.abs(ay - b.y) > far) return false;
     const A = bboxOf(a, ax, ay), B = bboxOf(b); if (!A || !B) return false;
     if (A.r <= B.l || B.r <= A.l || A.b <= B.t || B.b <= A.t) return false;
     if (!A.poly && !B.poly) return true;
     return sat(polyOf(A), polyOf(B));
+  }
+  // a 를 (ax,ay) 에 놓았을 때 list 안의 같은 종류 적과 겹치나. overlap 을 하나씩 부른 것과 결과가 같고 빠르기만 하다
+  function blocks(a, ax, ay, list) {
+    const sa = SPR[a.mask_index || a.sprite_index]; if (!sa) return false; const ra = reach(sa, a) + .01, et = a.etype;
+    for (let i = 0; i < list.length; i++) { const o = list[i]; if (o.etype !== et || o === a || o.type !== 1 || !o.alive) continue; const dx = Math.abs(ax - o.x), dy = Math.abs(ay - o.y);
+      const k = o.mask_index || o.sprite_index, X = o.image_xscale, Y = o.image_yscale; if (o._k !== k || o._X !== X || o._Y !== Y) { o._k = k; o._X = X; o._Y = Y; const sb = SPR[k]; o._r = sb ? reach(sb, o) : -Infinity; }
+      if (dx > ra + o._r || dy > ra + o._r) continue; if (overlap(a, ax, ay, o)) return true; }
+    return false;
   }
   // 프레임 진행(원작 스프라이트 속도 + playbackType). 0 = 초당 프레임, 1 = 게임 프레임당
   function advanceImage(inst) {
@@ -75,5 +87,5 @@
   const image_number = name => (SPR[name] ? SPR[name][8] : 1);
 
   window.GM = { dcos, dsin, lerp, clamp, sign, frac, point_direction, point_distance, lengthdir_x, lengthdir_y, angle_difference, lerp_dir, angular_offset,
-    random, random_range, irandom, irandom_range, choose, get_chance, spr, bboxOf, overlap, advanceImage, image_number, D2R };
+    random, random_range, irandom, irandom_range, choose, get_chance, spr, bboxOf, overlap, blocks, advanceImage, image_number, D2R };
 })();

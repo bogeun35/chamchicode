@@ -3,29 +3,31 @@
 // 1px 진한 외곽선을 둘러 '픽셀 스프라이트'로 굽는다. 크기·원점은 원작 스프라이트(_sprites.json)와 같게 맞춘다.
 (function () {
   'use strict';
-  const OUT = '#231c35';
+  const OUT = '#2a1d4e';
   const mk = (w, h) => { const c = document.createElement('canvas'); c.width = w; c.height = h; return c; };
 
   // 벡터 그림 → 픽셀 스프라이트 (알파 이진화 + 외곽선). opts.outline=false 면 외곽선 없음.
-  function bake(w, h, draw, opts = {}) {
-    const c = mk(w, h), g = c.getContext('2d');
-    draw(g);
-    const img = g.getImageData(0, 0, w, h), d = img.data;
-    for (let i = 3; i < d.length; i += 4) d[i] = d[i] >= (opts.cut ?? 110) ? 255 : 0;
-    if (opts.outline !== false) {
-      const solid = new Uint8Array(w * h);
-      for (let i = 0; i < w * h; i++) solid[i] = d[i * 4 + 3] ? 1 : 0;
-      const oc = hex(opts.outlineColor || OUT);
-      for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
-        const i = y * w + x; if (solid[i]) continue;
-        if ((x > 0 && solid[i - 1]) || (x < w - 1 && solid[i + 1]) || (y > 0 && solid[i - w]) || (y < h - 1 && solid[i + w])) {
-          d[i * 4] = oc[0]; d[i * 4 + 1] = oc[1]; d[i * 4 + 2] = oc[2]; d[i * 4 + 3] = 255;
-        }
-      }
-    }
-    g.putImageData(img, 0, 0);
-    return c;
+  const HQ = 4;
+  function bake(w, h, draw, opts = {}) {   // 4배 크기로 매끈하게 굽는다. lw·lh = 원래 크기
+    const c = mk(w * HQ, h * HQ), g = c.getContext('2d'); g.scale(HQ, HQ); draw(g); c.lw = w; c.lh = h;
+    if (opts.outline === false) return c;
+    const m = mk(c.width, c.height), q = m.getContext('2d'); q.drawImage(c, 0, 0, c.width, c.height); q.globalCompositeOperation = 'source-in'; q.fillStyle = opts.outlineColor || OUT; q.fillRect(0, 0, c.width, c.height);
+    const o = mk(c.width, c.height), p = o.getContext('2d'); for (let i = 0; i < 16; i++) p.drawImage(m, Math.cos(i * Math.PI / 8) * HQ, Math.sin(i * Math.PI / 8) * HQ, c.width, c.height);
+    p.drawImage(c, 0, 0, c.width, c.height); o.lw = w; o.lh = h; return o;
   }
+  // 납작한 그림을 찰흙처럼 부풀려 게임 속 물건과 같은 빛을 준다. bev = 둥근 모서리 너비, dep = 아래로 보이는 두께
+  function puff(w, h, draw, bev = 3, dep = 2) {
+    const c = mk(w * HQ, h * HQ), g = c.getContext('2d', { willReadFrequently: true }), Wd = c.width, Ht = c.height, n = Wd * Ht; g.scale(HQ, HQ); draw(g); const im = g.getImageData(0, 0, Wd, Ht), d = im.data; let A0 = new Float32Array(n), B = new Float32Array(n);
+    for (let i = 0; i < n; i++) A0[i] = d[i * 4 + 3] / 255; const src = A0.slice(), R = Math.max(1, Math.round(bev * HQ * .5));
+    for (let k = 0; k < 3; k++) { for (let y = 0; y < Ht; y++) { let s = 0; for (let x = -R; x < Wd; x++) { s += x + R < Wd ? A0[y * Wd + x + R] : 0; if (x - R - 1 >= 0) s -= A0[y * Wd + x - R - 1]; if (x >= 0) B[y * Wd + x] = s / (2 * R + 1); } } for (let x = 0; x < Wd; x++) { let s = 0; for (let y = -R; y < Ht; y++) { s += y + R < Ht ? B[(y + R) * Wd + x] : 0; if (y - R - 1 >= 0) s -= B[(y - R - 1) * Wd + x]; if (y >= 0) A0[y * Wd + x] = s / (2 * R + 1); } } }
+    const H = i => Math.sqrt(Math.max(0, A0[i] * 2 - .85)) * bev * HQ * .95, sm = .5;
+    for (let y = 1; y < Ht - 1; y++) for (let x = 1; x < Wd - 1; x++) { const i = y * Wd + x; if (!d[i * 4 + 3]) continue; const nx = (H(i - 1) - H(i + 1)) * sm, ny = (H(i - Wd) - H(i + Wd)) * sm, l = Math.hypot(nx, ny, 1), dl = Math.max(0, (nx * -.42 + ny * -.60 + .68) / l), sp = Math.pow(Math.max(0, (nx * -.24 + ny * -.34 + .91) / l), 46) * Math.min(1, (Math.abs(nx) + Math.abs(ny)) * 3), k = .50 + .74 * dl; d[i * 4] = Math.min(255, d[i * 4] * (k + .02) + 150 * sp); d[i * 4 + 1] = Math.min(255, d[i * 4 + 1] * k + 145 * sp); d[i * 4 + 2] = Math.min(255, d[i * 4 + 2] * (k * .94 + .07) + 130 * sp); }
+    g.putImageData(im, 0, 0); const o = mk(Wd, Ht), p = o.getContext('2d'), e = mk(Wd, Ht), q = e.getContext('2d'); q.drawImage(c, 0, 0, Wd, Ht); q.globalCompositeOperation = 'source-atop'; q.fillStyle = 'rgba(28,14,66,.58)'; q.fillRect(0, 0, Wd, Ht);
+    for (let k = Math.round(dep * HQ); k > 0; k--) p.drawImage(e, 0, k, Wd, Ht); p.drawImage(c, 0, 0, Wd, Ht); o.lw = w; o.lh = h; return o;
+  }
+  // 구운 그림을 크기 없이 그리면 원래 크기로 그린다
+  const DI = CanvasRenderingContext2D.prototype.drawImage;
+  CanvasRenderingContext2D.prototype.drawImage = function (img, x, y) { return arguments.length === 3 && img.lw ? DI.call(this, img, x, y, img.lw, img.lh) : DI.apply(this, arguments); };
   function hex(s) { const n = parseInt(s.slice(1), 16); return [n >> 16 & 255, n >> 8 & 255, n & 255]; }
   function ell(g, x, y, rx, ry, fill, rot = 0) { g.beginPath(); g.ellipse(x, y, Math.max(.1, rx), Math.max(.1, ry), rot, 0, Math.PI * 2); g.fillStyle = fill; g.fill(); }
   function rect(g, x, y, w, h, fill) { g.fillStyle = fill; g.fillRect(x, y, w, h); }
@@ -192,12 +194,12 @@
       star_ally: () => bake(20, 19, g => { poly(g, starPts(10, 10, 9, 4.4), '#ffffff'); poly(g, starPts(10, 10, 6.4, 3.1), '#ffc2dc'); ell(g, 8, 9.4, .8, 1, OUT); ell(g, 12, 9.4, .8, 1, OUT); }),
       coin_01: () => bake(16, 16, g => cheeseBit(g, 1)), coin_02: () => bake(16, 16, g => cheeseBit(g, 2)),
       coin_03: () => bake(16, 16, g => cheeseBit(g, 3)), coin_04: () => bake(16, 16, g => cheeseBit(g, 4)),
-      coin_ui: () => bake(16, 16, g => cheeseBit(g, 2)),
-      heart_full: () => bake(26, 22, g => heart(g, '#ff4d6d', 1)), heart_half: () => bake(26, 22, g => heart(g, '#ff4d6d', .5)),
-      heart_bg: () => bake(26, 22, g => heart(g, '#5a4a6e', 1)),
-      heart_temp: () => bake(26, 22, g => heart(g, '#6ec8ff', 1)), heart_metal: () => bake(26, 22, g => heart(g, '#a9b6c8', 1)),
-      bullet_ui: () => bake(18, 13, g => { rrect(g, 3, 4, 10, 5, 2, '#ffd25c'); rect(g, 3, 4, 3, 5, '#d98c2a'); ell(g, 13, 6.5, 2.5, 2.5, '#ffe9a0'); }),
-      bullet_ui_empty: () => bake(18, 13, g => { rrect(g, 3, 4, 10, 5, 2, '#4b4363'); ell(g, 13, 6.5, 2.5, 2.5, '#4b4363'); }),
+      coin_ui: () => puff(16, 16, g => cheeseBit(g, 2)),
+      heart_full: () => puff(26, 22, g => heart(g, '#ff4d6d', 1)), heart_half: () => puff(26, 22, g => heart(g, '#ff4d6d', .5)),
+      heart_bg: () => puff(26, 22, g => heart(g, '#5a4a6e', 1)),
+      heart_temp: () => puff(26, 22, g => heart(g, '#6ec8ff', 1)), heart_metal: () => puff(26, 22, g => heart(g, '#a9b6c8', 1)),
+      bullet_ui: () => puff(18, 13, g => { rrect(g, 3, 4, 12, 5, 2.5, '#6ff5d2'); rrect(g, 3, 4, 4, 5, 2, '#ff7a3c'); rrect(g, 8, 4.8, 5.5, 1.5, .7, '#ffffff'); }),
+      bullet_ui_empty: () => puff(18, 13, g => { rrect(g, 3, 4, 12, 5, 2.5, '#43386e'); }),
       poison_debuff: () => bake(14, 14, g => { ell(g, 7, 8, 4, 4.4, '#7be35f'); poly(g, [[4, 6], [7, 1], [10, 6]], '#7be35f'); ell(g, 6, 8, 1.2, 1.2, '#c8ffb0'); }),
       curse_debuff: () => bake(14, 14, g => { line(g, [[7, 7], [10, 7], [10, 10], [4, 10], [4, 4], [12, 4]], 1.8, '#a066ff'); }),
       stun_debuff: () => bake(14, 14, g => { poly(g, starPts(4, 6, 3, 1.4), '#ffe36b'); poly(g, starPts(10, 9, 3, 1.4), '#ffe36b'); }),
@@ -214,7 +216,6 @@
   function heart(g, col, frac) {
     g.save(); g.beginPath(); g.rect(0, 0, 26 * frac, 22); g.clip();
     g.beginPath(); g.moveTo(13, 19); g.bezierCurveTo(2, 12, 3, 3, 9, 3.5); g.bezierCurveTo(11.5, 3.7, 13, 6, 13, 6); g.bezierCurveTo(13, 6, 14.5, 3.7, 17, 3.5); g.bezierCurveTo(23, 3, 24, 12, 13, 19); g.fillStyle = col; g.fill();
-    ell(g, 8.5, 7.5, 2, 1.4, 'rgba(255,255,255,.7)');
     g.restore();
   }
 
@@ -242,12 +243,11 @@
   function cardSprite(name) {
     if (cardCache[name]) return cardCache[name];
     const [d, m, l] = CARDCOL[name] || CARDCOL.s_upgrade_card_01;
-    return (cardCache[name] = bake(80, 80, g => {
+    return (cardCache[name] = puff(80, 80, g => {
       rrect(g, 16, 7, 48, 66, 7, d); rrect(g, 18, 9, 44, 62, 6, m); rrect(g, 21, 12, 38, 56, 5, l);
-      rrect(g, 21, 12, 38, 14, 5, 'rgba(255,255,255,.35)');
       if (name.includes('rare')) { poly(g, starPts(22, 13, 4, 1.8), '#ffffff'); poly(g, starPts(58, 67, 4, 1.8), '#ffffff'); }
       if (name.includes('cursed')) { for (let i = 0; i < 3; i++) poly(g, [[22 + i * 14, 70], [26 + i * 14, 64], [30 + i * 14, 70]], d); }
-    }));
+    }, 3.2, 4));
   }
   // ---- 업그레이드 아이콘 (원작 아이콘 뜻을 따라 직접 그림, 32×32 원점 가운데) -------------------------------
   const SYM = {
@@ -273,6 +273,7 @@
     cannon(g) { rrect(g, 6, 11, 16, 10, 3, '#c82a46'); rrect(g, 20, 9, 6, 14, 2, '#7a1428'); ell(g, 11, 23, 3.5, 3.5, '#3a2a1a'); },
     silver(g) { rrect(g, 7, 13, 14, 7, 2, '#dfe6f0'); ell(g, 22, 16.5, 4, 3.5, '#ffffff'); line(g, [[4, 10], [28, 24]], 1, '#9fb3cc'); },
     plus(g) { rect(g, 21, 3, 4, 10, '#5be36a'); rect(g, 18, 6, 10, 4, '#5be36a'); },
+    cards(g) { rrect(g, 3, 6, 13, 20, 3, '#8a7ab8'); rrect(g, 11, 6, 13, 20, 3, '#fff4dc'); rect(g, 21, 15, 4, 12, '#5be36a'); rect(g, 17, 19, 12, 4, '#5be36a'); },
     tierup(g) { poly(g, [[19, 9], [23, 3], [27, 9]], '#ffffff'); rect(g, 22, 8, 2, 5, '#ffffff'); },
   };
   // 오브젝트 이름 → 아이콘 구성(원작 아이콘 스프라이트 이름에서 뜻을 가져옴)
@@ -294,17 +295,16 @@
   function iconSprite(obj) {
     if (iconCache[obj]) return iconCache[obj];
     const parts = iconParts(obj);
-    return (iconCache[obj] = bake(32, 32, g => {
+    return (iconCache[obj] = puff(32, 32, g => {
       if (parts.length >= 2 && !['plus', 'tierup', 'clock', 'boot'].includes(parts[1])) {   // 조합: 두 그림을 겹쳐 작게
         g.save(); g.translate(-3, -3); g.scale(.82, .82); SYM[parts[0]](g); g.restore();
         g.save(); g.translate(9, 9); g.scale(.72, .72); SYM[parts[1]](g); g.restore();
         if (parts[2]) SYM[parts[2]](g);
       } else for (const p of parts) SYM[p](g);
-    }));
+    }, 2.6, 1.8));
   }
   // 카드 하나(카드면 + 아이콘)를 그린다 — ui.js 가 부름. (x,y) 는 카드 가운데, 이미 u 배율 변환 안
   function icon(g, up, x, y) {
-    g.imageSmoothingEnabled = false;
     g.drawImage(cardSprite(up.card), -40, -40);
     g.drawImage(iconSprite(up.obj), -16 + x, -16 + y);
   }

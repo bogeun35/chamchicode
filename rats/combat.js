@@ -225,11 +225,11 @@
   };
   function idle(w, P, side, gs) {
     const noAmmo = !(w.current_bullet_number > 0);                                               // L52
-    const oocReload = W.g.game_state !== 'combat' && w.current_bullet_number < w.final_bullet_number;   // L53
+    const oocReload = W.g.game_state !== 'combat' && !W.g.flow && w.current_bullet_number < w.final_bullet_number;   // L53
     let rest = true, canShoot = !w.auto_aim;                                                     // L55–57
     const rng = w.range * (1 + P.final_bonus_shot_range);                                        // L59
     const E = enemies();
-    if (E.length && W.g.game_state === 'combat') {                                               // L62
+    if (E.length && (W.g.game_state === 'combat' || W.g.flow)) {                                               // L62
       let target = null, best = 200000, priNp = P.prioritize_non_poisoned_enemies, priCu = P.prioritize_cursed_enemies, anyNp = false, anyCu = false;
       for (const e of E) if (!e.invulnerable && e.life > 0) { e.my_dis = point_distance(e.x, e.y, P.x, P.y); if (e.my_dis <= rng) { canShoot = true; if (!e.is_poisoned) anyNp = true; if (e.is_cursed) anyCu = true; } }   // L76–85
       if (!anyNp) priNp = false; if (!anyCu) priCu = false;                                      // L90–91
@@ -532,7 +532,7 @@
       s.depth = -ty - 2; s.x = tx; s.y = ty;
       if (s.delay_white > 0) s.delay_white--;
       s.imagexscale = lerp(s.imagexscale, 1, .2); s.imageyscale = lerp(s.imageyscale, 1, .2);
-      if (W.g.game_state !== 'combat') return;                                                     // L48
+      if (W.g.game_state !== 'combat' && !W.g.flow) return;                                                     // L48
       if (s.delay_fire_rate / s.final_fire_rate >= 1 && !s.has_attacked) {                         // L50–51
         S('star_attack'); s.has_attacked = true;
         runCallbacks(P.when_star_attack, { player: P });                                           // L67–69
