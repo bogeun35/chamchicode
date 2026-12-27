@@ -3,14 +3,15 @@
  * open : 그 기계 값. 한 번에 사고 바로 열린다
  * 판매대에 놓는 순간 전부 팔린다. 한계도 손님 수도 없다. 빨라지는 길은 나르기, 끓이기, 값(고명) 셋이다.
  * raw 는 봉지를 한 번에 드는 양, carry 는 완성품을 한 번에 드는 양(차가 생기면 통 크기)
+ * crew 는 그것을 살 때마다 직원이 한 번에 드는 양이 몇 배가 되나
  */
 (function (root) {
   root.BAL = {
-    version: 6,
+    version: 7,
     tick: 0.05,
     mountain: 30000000,   // 끝까지 팔 라면(그릇 수). 다 팔면 끝
     first: 10000000, moreAt: 3000000, // 처음엔 이만큼만 쌓여 있다. 공장을 연 뒤 moreAt 그릇을 팔면 나머지가 더 온다
-    partyAt: 0.5,        // 남은 양이 이 비율 아래면 마지막 잔치
+    partyAt: 0.7,        // 남은 양이 이 비율 아래면 마지막 잔치
     hiddenCap: 600,      // 탭을 숨겼다 돌아왔을 때 이어 계산해 주는 최대 시간(초)
     price: 2,            // 라면 한 그릇. 고명으로만 오른다
     serveGap: 0.14,      // 손님 한 명이 받아 가는 간격(초). 보이는 것일 뿐 돈은 놓을 때 이미 받았다
@@ -37,15 +38,15 @@
       null,
       { name: '라면 노점', tool: 'small', open: 0, unit: 4.3,
         raw: 2, carry: 2, speed: 6, slots: 1, portion: 2, cookT: 7, stir: 0.5 },
-      { name: '냄비 분식집', tool: 'pot', open: 105, unit: 135,
-        raw: 30, carry: 24, speed: 8.7, slots: 2, portion: 14, cookT: 14, stir: 0.8 },
-      { name: '가마솥', tool: 'cauldron', open: 8400, unit: 7200,
-        raw: 160, carry: 140, speed: 11.2, slots: 1, portion: 130, cookT: 20, stir: 1.2 },
-      { name: '라면 레미콘', tool: 'mixer', open: 104000, unit: 118000,
-        carry: 2200, speed: 11.2, cookT: 34, truck: 9.2, grab: 20, pour: 12, stir: 0.5 },
-      { name: '라면 공장', tool: 'factory', open: 2900000, unit: 1900000,
-        speed: 11.2, slots: 1, portion: 12000, cookT: 6, autoIn: 16000, autoOut: 16000, stir: 0.5, crank: 1 },
-      { name: '라면 잔치', like: 5, boost: 1.5, fever: 60 } // fever 초마다 한 배씩 온 동네가 빨라진다
+      { name: '냄비 분식집', tool: 'pot', open: 105, unit: 230,
+        raw: 50, carry: 44, speed: 8.7, slots: 2, portion: 24, cookT: 11, stir: 0.8 },
+      { name: '가마솥', tool: 'cauldron', open: 10500, unit: 20500,
+        raw: 680, carry: 660, speed: 11.2, slots: 1, portion: 620, cookT: 15, stir: 1.2 },
+      { name: '라면 레미콘', tool: 'mixer', open: 180000, unit: 360000,
+        carry: 10800, speed: 11.2, cookT: 34, truck: 9.2, grab: 20, pour: 12, stir: 0.5 },
+      { name: '라면 공장', tool: 'factory', open: 4600000, unit: 6500000,
+        speed: 11.2, slots: 1, portion: 32000, cookT: 6, autoIn: 42000, autoOut: 42000, stir: 0.5, crank: 1 },
+      { name: '라면 잔치', like: 5, boost: 1.3, fever: 11 } // fever 초마다 한 배씩 온 동네가 빨라진다
     ],
 
     upgrades: [
@@ -60,50 +61,50 @@
       { id: 'onion',  st: 1, name: '파',       price: 1, c: 1.4, grow: 1, max: 1 },
       { id: 'egg',    st: 1, name: '계란',     price: 1, c: 3.2, grow: 1, max: 1 },
       // 2 냄비 분식집
-      { id: 'sack',   st: 2, name: '배낭',     stat: 'raw', add: 16, c: 0.8, grow: 1.7, max: 4 },
-      { id: 'tray2',  st: 2, name: '층층 쟁반', stat: 'carry', add: 14, c: 1, grow: 1.75, max: 4 },
-      { id: 'burner', st: 2, name: '화구',     stat: 'slots', add: 1, c: 1, grow: 1.9, max: 4 },
+      { id: 'sack',   st: 2, name: '배낭',     stat: 'raw', add: 12, c: 0.8, grow: 1.7, max: 4 },
+      { id: 'tray2',  st: 2, name: '층층 쟁반', stat: 'carry', add: 11, c: 1, grow: 1.75, max: 4 },
+      { id: 'burner', st: 2, name: '화구',     stat: 'slots', add: 2, c: 1.8, grow: 1.9, crew: 1.25, max: 2 },
       { id: 'skate',  st: 2, name: '새 운동화', stat: 'speed', mul: 1.28, c: 1.2, grow: 1.9, max: 1 },
-      { id: 'pot',    st: 2, name: '큰 냄비',  stat: 'portion', add: 6, c: 1.3, grow: 1.8, max: 3, late: { n: 3, mul: 2.6, c: 0.5, grow: 2.6 } },
+      { id: 'pot',    st: 2, name: '큰 냄비',  stat: 'portion', add: 5, c: 1.3, grow: 1.8, max: 3, late: { n: 3, mul: 2.6, c: 0.5, grow: 2.6 } },
       { id: 'fire',   st: 2, name: '센 불',    stat: 'cookT', mul: 0.7, c: 1.4, grow: 1.9, max: 4 },
       { id: 'ladle',  st: 2, name: '국자',     stat: 'stir', mul: 1.7, c: 1.1, grow: 1.9, max: 2 },
       { id: 'helper', st: 2, name: '알바 한 쌍',   stat: 'wOut', also: ['wIn'], add: 1, c: 3, grow: 1.7, max: 3 },
       { id: 'cheese', st: 2, name: '치즈',     price: 1, c: 1.6, grow: 2, max: 2 },
       // 3 가마솥
-      { id: 'cart',   st: 3, name: '수레',     stat: 'raw', mul: 1.5, c: 0.5, grow: 1.8, max: 3 },
-      { id: 'rack',   st: 3, name: '배식 수레', stat: 'carry', mul: 1.5, c: 0.8, grow: 1.8, max: 3 },
+      { id: 'cart',   st: 3, name: '수레',     stat: 'raw', mul: 1.2, c: 0.5, grow: 1.8, max: 3 },
+      { id: 'rack',   st: 3, name: '배식 수레', stat: 'carry', mul: 1.2, c: 0.8, grow: 1.8, max: 3 },
       { id: 'crewIn', st: 3, name: '가져오는 알바', stat: 'wIn', add: 1, c: 0.6, grow: 1.7, max: 3 },
       { id: 'crewOut', st: 3, name: '서빙 알바', stat: 'wOut', add: 2, c: 1.1, grow: 1.7, max: 3 },
-      { id: 'kama',   st: 3, name: '솥 하나 더', stat: 'slots', add: 1, c: 0.9, grow: 2, max: 2 },
+      { id: 'kama',   st: 3, name: '솥 두 개 더', stat: 'slots', add: 2, c: 1.3, grow: 2, crew: 1.35, max: 1 },
       { id: 'wood',   st: 3, name: '장작',     stat: 'cookT', mul: 0.7, c: 0.7, grow: 1.9, max: 4 },
-      { id: 'deep',   st: 3, name: '깊은 솥',  stat: 'portion', mul: 1.5, c: 1.2, grow: 1.9, max: 3, late: { n: 3, mul: 1.8, c: 2.2, grow: 2.6 } },
+      { id: 'deep',   st: 3, name: '깊은 솥',  stat: 'portion', mul: 1.25, c: 1.2, grow: 1.9, max: 3, late: { n: 3, mul: 1.8, c: 2.2, grow: 2.6 } },
       { id: 'oar',    st: 3, name: '큰 주걱',  stat: 'stir', mul: 1.7, c: 0.9, grow: 1.9, max: 2 },
       { id: 'cake',   st: 3, name: '떡',       price: 1, c: 1.1, grow: 2, max: 2 },
       // 4 라면 레미콘
       { id: 'scoop',  st: 4, name: '큰 삽',    stat: 'grab', mul: 0.6, c: 0.3, grow: 1.8, max: 3 },
       { id: 'engine', st: 4, name: '엔진',     stat: 'truck', mul: 1.25, c: 0.35, grow: 2, max: 4 },
-      { id: 'drum',   st: 4, name: '큰 통',    stat: 'carry', mul: 1.36, c: 0.42, grow: 1.58, max: 8 },
+      { id: 'drum',   st: 4, name: '큰 통',    stat: 'carry', mul: 1.17, c: 0.42, grow: 1.58, max: 8 },
       { id: 'spin',   st: 4, name: '빠른 통',  stat: 'cookT', mul: 0.75, c: 0.6, grow: 1.85, max: 3 },
       { id: 'gear',   st: 4, name: '회전 톱니', stat: 'stir', mul: 1.8, c: 0.5, grow: 1.9, max: 2 },
       { id: 'hose',   st: 4, name: '넓은 배출구', stat: 'pour', mul: 0.5, c: 0.25, grow: 1.8, max: 2 },
       { id: 'mate',   st: 4, name: '동료 트럭', stat: 'mates', add: 1, c: 1.8, grow: 2, max: 2 },
-      { id: 'drone',  st: 4, on: 3, name: '배달 드론', stat: 'autoIn', also: ['autoOut'], add: 40, c: 1.6, grow: 1.9, max: 2 },
+      { id: 'drone',  st: 4, on: 3, name: '배달 드론', stat: 'autoIn', also: ['autoOut'], add: 110, c: 1.6, grow: 1.9, max: 2 },
       { id: 'kimchi', st: 4, name: '김치',     price: 2, c: 1.2, grow: 2, max: 2 },
       // 5 라면 공장
       // 공장: 무엇을 사도 1초에 만드는 양이 바로 는다(기어만 돌릴 때 듣는다)
-      { id: 'lineIn', st: 5, name: '빠른 벨트', stat: 'portion', also: ['autoIn', 'autoOut'], mul: 1.25, c: 0.6, grow: 2.9, max: 5 },
-      { id: 'digger', st: 5, name: '굴착기',   stat: 'portion', also: ['autoIn', 'autoOut'], mul: 1.5, c: 1.6, grow: 2.9, max: 3 },
-      { id: 'pool',   st: 5, name: '생산 라인', stat: 'slots', add: 1, c: 1, grow: 3.5, max: 3 },
-      { id: 'lake',   st: 5, name: '조리기 추가', stat: 'portion', also: ['autoIn', 'autoOut'], mul: 1.28, c: 0.8, grow: 2.9, max: 5 },
-      { id: 'lava',   st: 5, name: '화산 불',  stat: 'cookT', mul: 0.72, c: 1.4, grow: 2.9, max: 3 },
+      { id: 'lineIn', st: 5, name: '빠른 벨트', stat: 'portion', also: ['autoIn', 'autoOut'], mul: 1.1, c: 0.6, grow: 2, max: 5 },
+      { id: 'digger', st: 5, name: '굴착기',   stat: 'portion', also: ['autoIn', 'autoOut'], mul: 1.15, c: 1.6, grow: 2, max: 3 },
+      { id: 'pool',   st: 5, name: '생산 라인', stat: 'slots', add: 1, c: 1.5, grow: 2.6, max: 3 },
+      { id: 'lake',   st: 5, name: '조리기 추가', stat: 'portion', also: ['autoIn', 'autoOut'], mul: 1.1, c: 0.8, grow: 2, max: 5 },
+      { id: 'lava',   st: 5, name: '화산 불',  stat: 'cookT', mul: 0.87, c: 1.4, grow: 2.2, max: 3 },
       { id: 'cog',    st: 5, name: '큰 기어',  stat: 'crank', add: 0.5, c: 0.7, grow: 2.9, max: 3 },
-      { id: 'cannon', st: 5, party: 1, name: '라면 대포', stat: 'portion', also: ['autoIn', 'autoOut'], mul: 1.5, c: 30, grow: 1, max: 1 } // 잔치에서만
+      { id: 'cannon', st: 5, party: 1, name: '라면 대포', stat: 'portion', also: ['autoIn', 'autoOut'], mul: 1.5, c: 1, grow: 1, max: 1 } // 잔치에서만
     ],
     // 바라보면 뜨는 설명 한 줄
-    desc: { '#1': '집 앞에서 라면을 끓여 팔아요', '#2': '큰 냄비로 한 번에 열 개 넘게 끓여요', '#3': '백 개도 한꺼번에 끓이는 커다란 솥이에요', '#4': '산 앞에서 퍼 담고 달리면서 끓이는 차예요', '#5': '봉지가 들어가면 끓어서 그릇에 담겨 계속 나와요',
+    desc: { '#1': '집 앞에서 라면을 끓여 팔아요', '#2': '큰 냄비로 한 번에 스무 개 넘게 끓여요', '#3': '오백 개도 한꺼번에 끓이는 커다란 솥이에요', '#4': '산 앞에서 퍼 담고 달리면서 끓이는 차예요', '#5': '봉지가 들어가면 끓어서 그릇에 담겨 계속 나와요',
       hands: '봉지를 한 번에 더 많이 들어요', tray: '완성된 라면을 한 번에 더 많이 들어요', cup: '냄비가 하나 더 생겨요', shoes: '더 빨리 걸어요', big1: '한 냄비에 더 많이 끓여요', kettle: '불이 세져서 라면이 빨리 끓어요', chop: '저을 때마다 더 빨리 끓어요', onion: '파를 송송 올려 더 비싸게 팔아요', egg: '계란을 올려 더 비싸게 팔아요',
-      sack: '봉지를 한 번에 더 많이 들어요', tray2: '완성된 라면을 한 번에 더 많이 들어요', burner: '냄비가 하나 더 생겨요', skate: '더 빨리 걸어요', pot: '한 냄비에 더 많이 끓여요. 레미콘을 열면 세 번 더 키울 수 있고, 알바도 그만큼 더 날라요', fire: '불이 세져서 라면이 빨리 끓어요', ladle: '저을 때마다 더 빨리 끓어요', helper: '두 명이 와요. 주황 옷은 산에서 봉지를 가져와 상자에 쌓고, 파란 옷은 끓여서 손님께 날라요.', cheese: '치즈를 올려 더 비싸게 팔아요. 한 번 더 사면 듬뿍 올려요',
-      cart: '봉지를 더 많이 실어요. 알바도 더 많이 들어요', rack: '라면을 더 많이 실어요. 알바도 더 많이 들어요', crewIn: '주황 옷 알바이 산에서 봉지를 가져와 상자에 쌓아요', crewOut: '파란 옷 알바이 솥에 봉지를 넣고, 젓고, 손님께 날라요', kama: '가마솥이 하나 더 생겨요', wood: '불이 세져서 라면이 빨리 끓어요', deep: '한 솥에 더 많이 끓여요. 레미콘을 열면 세 번 더 키울 수 있고, 알바도 그만큼 더 날라요', oar: '저을 때마다 더 빨리 끓어요', cake: '떡을 넣어 더 비싸게 팔아요. 한 번 더 사면 듬뿍 넣어요',
+      sack: '봉지를 한 번에 더 많이 들어요', tray2: '완성된 라면을 한 번에 더 많이 들어요', burner: '냄비가 두 개 더 생겨요. 알바도 그만큼 더 날라요', skate: '더 빨리 걸어요', pot: '한 냄비에 더 많이 끓여요. 레미콘을 열면 세 번 더 키울 수 있고, 알바도 그만큼 더 날라요', fire: '불이 세져서 라면이 빨리 끓어요', ladle: '저을 때마다 더 빨리 끓어요', helper: '두 명이 와요. 주황 옷은 산에서 봉지를 가져와 상자에 쌓고, 파란 옷은 끓여서 손님께 날라요.', cheese: '치즈를 올려 더 비싸게 팔아요. 한 번 더 사면 듬뿍 올려요',
+      cart: '봉지를 더 많이 실어요. 알바도 더 많이 들어요', rack: '라면을 더 많이 실어요. 알바도 더 많이 들어요', crewIn: '주황 옷 알바가 산에서 봉지를 가져와 상자에 쌓아요', crewOut: '파란 옷 알바가 솥에 봉지를 넣고, 젓고, 손님께 날라요', kama: '가마솥이 두 개 더 생겨요. 알바도 그만큼 더 날라요', wood: '불이 세져서 라면이 빨리 끓어요', deep: '한 솥에 더 많이 끓여요. 레미콘을 열면 세 번 더 키울 수 있고, 알바도 그만큼 더 날라요', oar: '저을 때마다 더 빨리 끓어요', cake: '떡을 넣어 더 비싸게 팔아요. 한 번 더 사면 듬뿍 넣어요',
       scoop: '산에서 한 번에 더 많이 퍼 담아요', engine: '레미콘이 더 빨리 달려요', drum: '레미콘 통이 커져서 더 많이 담겨요', spin: '통 속 라면이 빨리 끓어요', gear: '통을 돌릴 때마다 더 빨리 끓어요', hose: '판매대에 더 빨리 쏟아요', mate: '스스로 오가는 트럭이 한 대 늘어요', drone: '가마솥에 봉지를 넣고 라면도 날라요', kimchi: '김치를 올려 더 비싸게 팔아요. 한 번 더 사면 듬뿍 올려요',
       lineIn: '모든 벨트가 더 빨리 돌아요', digger: '커다란 굴착기가 라면 산을 퍼서 벨트에 올려요', cog: '손으로 돌리는 기어가 커져서 공장이 더 빨리 돌아요', pool: '공장에 생산 라인이 한 줄 더 생겨요', lake: '모든 라인에 조리기가 한 대씩 더 붙어요', lava: '화산 불로 조리기가 빨리 끓어요', cannon: '라면을 대포로 쏘아 보내요' },
     // 예전 저장(한 그릇 1000원 판)에서 없어진 물건 값(지금 돈)

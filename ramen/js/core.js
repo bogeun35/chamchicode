@@ -37,7 +37,7 @@
     for (const k of ['raw', 'carry', 'portion']) d[k] = Math.round(d[k]);
     if (!d.truck) d.grab = Math.max(2, 2 * Math.ceil(d.raw / 8)); // 한 번 누르면 두 봉지, 커지면 네 번이면 가득
     else { d.grab = Math.ceil(d.carry / Math.max(3, d.grab)); d.pour = Math.ceil(d.carry / Math.max(2, d.pour)); } // 표의 grab, pour 는 가득 채우고 다 쏟는 데 걸리는 번 수
-    d.queueCap = 10; d.mIn = d.autoIn; d.mOut = d.autoOut; d.lIn = d.lOut = 0; const w = B.ways[sc]; if (w) for (const [q, W, L, A, h] of [['in', 'wIn', 'lIn', 'autoIn', 'raw'], ['out', 'wOut', 'lOut', 'autoOut', 'carry']]) if (w[q]) { d[L] = Math.max(1, Math.round(d[h] * w[q].load)); d[A] += d[W] * d[L] / (2 * (LEG[sc][q] + B.rest)); } /* mIn, mOut 은 드론과 벨트, lIn, lOut 은 직원 한 명이 드는 양 */ return d;
+    d.queueCap = 10; d.mIn = d.autoIn; d.mOut = d.autoOut; d.lIn = d.lOut = 0; const w = B.ways[sc]; let cw = 1; for (const u of B.upgrades) if (u.crew && u.st === sc) cw *= Math.pow(u.crew, Math.min(u.max, up[u.id] || 0)); if (w) for (const [q, W, L, A, h] of [['in', 'wIn', 'lIn', 'autoIn', 'raw'], ['out', 'wOut', 'lOut', 'autoOut', 'carry']]) if (w[q]) { d[L] = Math.max(1, Math.round(d[h] * w[q].load * cw)); d[A] += d[W] * d[L] / (2 * (LEG[sc][q] + B.rest)); } /* mIn, mOut 은 드론과 벨트, lIn, lOut 은 직원 한 명이 드는 양 */ return d;
   }
 
   /* 1초에 몇 그릇이나 파나(어림). 봇이 무엇을 살지 정할 때만 쓴다 */
@@ -84,7 +84,7 @@
     if (b === 2 && (id === 'm' || id === 'c' && !canPour(S) || typeof id === 'number' && !(S.m[id] && S.m[id].done))) return false;
     if ((id === 'c' && b !== 1 || id === 's' && !S.bowl) && canPour(S)) return pourOut(S); // 내려서도 쏟아 판다
     if (id === 'c') { if (!car) return false; car.on = true; S.mv.tx = null; if (!car.done) { stow(S); const n = Math.min(S.box, d.carry - car.n); if (n > 0) { fill(car, n); S.box -= n; } } /* 들고 있던 봉지와 상자에 남은 봉지는 자리가 있는 만큼 싣는다 */ S.ev.push({ k: 'ride' }); return true; }
-    if (id === 'g') { if (b === 2 || S.stage < 5) return false; S.cr = Math.min(1, (S.cr || 0) + B.crank.one); S.ev.push({ k: 'crank' }); return true; }
+    if (id === 'g') { if (b === 2 || S.stage < 5) return false; S.cr = Math.min(1, (S.cr || 0) + B.crank.one); if (!(S.gr > 9)) S.gr = (S.gr || 0) + 1; S.ev.push({ k: 'crank' }); return true; }
     if (id === 'm') { if (S.bowl) return false; /* 손에는 한 번에 한 가지만 든다 */ const h = hand(S), n = Math.min(d.truck ? Math.ceil(h.raw / 4) : d.grab, h.raw - S.raw, LAST_ONE - S.taken); if (n < 1) return false; S.raw += n; S.taken += n; S.ev.push({ k: 'grab', n }); return true; }
     if (id === 's') { const n = S.bowl; if (n < 1) return false; S.bowl = 0; sell(S, n, 'put'); return true; }
     const p = S.m[id]; if (!p) return false; const e = S.k[p.k]; let did = false;
@@ -243,6 +243,7 @@
       }
       if (o.v < 5) { const u = o.up; if (o.stage >= 5) { u.drum = 4 + (u.dump | 0); u.engine = 2 + (u.jet | 0); u.mate = 2; if (Array.isArray(o.m)) { u.pool = Math.min(3, (u.pool | 0) + 1); } } } // 공장 줄에 있던 레미콘 강화품을 레미콘 줄로 옮긴다
       if (o.v < 6 && o.stage === 1) o.up.hands = (o.up.hands | 0) + 1; else if (o.v < 6 && o.up.hands) o.up.hands++; // 장바구니 앞에 한 단계가 더 생겼다. 들던 양은 그대로
+      if (o.v < 7) for (const k of ['burner', 'kama']) if (o.up[k] > 0) o.up[k] = Math.ceil((o.up[k] | 0) / 2); // 한 단계에 냄비가 두 개씩 생기게 바뀌었다. 냄비 수는 줄지 않는다
       if (!o.more && (o.stage > 5 || +o.sold >= B.first * 0.8)) o.more = 1; // 이미 잔치까지 간 저장에는 2천만 개 장면이 뒤늦게 나오지 않는다
       for (const [k, c, g] of [['heli', 7600000, 2.9], ['giant', 26600000, 1]]) for (let i = 0; i < (o.up[k] | 0); i++) o.money = (+o.money || 0) + Math.round(c * Math.pow(g, i)); // 없앤 물건은 돈으로 돌려준다
       for (const k in o.up) if (!UP[k]) delete o.up[k]; else o.up[k] = Math.min(maxOf(UP[k], o), o.up[k] | 0);
