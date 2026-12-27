@@ -98,7 +98,7 @@
       { id: 'lake',   st: 5, name: '조리기 추가', stat: 'portion', also: ['autoIn', 'autoOut'], mul: 1.1, c: 0.8, grow: 2, max: 5 },
       { id: 'lava',   st: 5, name: '화산 불',  stat: 'cookT', mul: 0.87, c: 1.4, grow: 2.2, max: 3 },
       { id: 'cog',    st: 5, name: '큰 기어',  stat: 'crank', add: 0.5, c: 0.7, grow: 2.9, max: 3 },
-      { id: 'cannon', st: 5, party: 1, name: '라면 대포', stat: 'portion', also: ['autoIn', 'autoOut'], mul: 1.5, c: 1, grow: 1, max: 1 } // 잔치에서만
+      { id: 'cannon', st: 5, name: '라면 대포', stat: 'portion', also: ['autoIn', 'autoOut'], mul: 1.8, c: 1.2, grow: 1, max: 1 } // 공장을 연 뒤 바로 살 수 있다. 전에는 잔치에서만이라 쓸 틈이 없었다
     ],
     // 바라보면 뜨는 설명 한 줄
     desc: { '#1': '집 앞에서 라면을 끓여 팔아요', '#2': '큰 냄비로 한 번에 스무 개 넘게 끓여요', '#3': '오백 개도 한꺼번에 끓이는 커다란 솥이에요', '#4': '산 앞에서 퍼 담고 달리면서 끓이는 차예요', '#5': '봉지가 들어가면 끓어서 그릇에 담겨 계속 나와요',

@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover, user-scalable=no">
 <title>참스코드 참치 타이쿤 2.1</title>
-<link href="https://fonts.googleapis.com/css2?family=Jua&display=swap" rel="stylesheet">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link id="juaCss" href="https://fonts.googleapis.com/css2?family=Jua&display=swap" rel="stylesheet" media="print" onload="this.media='all';this._ok=1">
 <style>
 :root { --ink: #2a2118; --cream: #fff8ec; --paper: #fffdf7; --line: #e6d9bd; --brown: #8a5a2a; --brown-dark: #5c3a1a; --gold: #ffd36b; --gold-dark: #c9a13d; --green: #5cb85c; --sky: #4aa3df; --sky-dark: #2b6f9e; --coral: #ff8fab; --purple: #9b7bd8; --dia: #6fd3f7; }
 * { margin: 0; padding: 0; box-sizing: border-box; }
@@ -343,7 +343,7 @@ body.hard .hardTint { display: block; }
 
 <div class="modal" id="modal"><div class="box" id="modalBox"></div></div>
 
-<script src="party-sound.js"></script>
+<script src="tuna-sound.js"></script>
 <script>
 'use strict';
 const VERSION = '2.1';
@@ -817,10 +817,13 @@ function spriteWhite(f) {   // fill·stroke 를 전부 #fff 로 치환한 SVG. �
 }
 const glowCache = {};
 const GLY = {};   // 2.1 C: 캔버스 이모지(바닥 장식·보스 왕관·보물상자·표류병·유물) 비트맵 캐시. fillText(이모지)는 글꼴 조합·래스터가 매 프레임 다시 돌아 비쌈
+function glyMake(ch, px, sc) {   // 최적화: glyph 의 만들기 부분만 떼어 냄(항구에서 미리 부르려고)
+  const k = ch + '@' + px + '@' + sc; if (GLY[k]) return GLY[k];
+  const c = document.createElement('canvas'), q = c.getContext('2d'), pad = Math.ceil(px * .35); q.font = px + 'px serif'; const mw = q.measureText(ch).width, lw = mw + pad * 2, lh = px * 1.3 + pad * 2;
+  c.width = Math.max(1, Math.ceil(lw * sc)); c.height = Math.max(1, Math.ceil(lh * sc)); q.setTransform(sc, 0, 0, sc, 0, 0); q.font = px + 'px serif'; q.textAlign = 'center'; q.fillText(ch, lw / 2, pad + px); return GLY[k] = { c, lw, lh, by: pad + px };
+}
 function glyph(ch, px, x, y) {   // fillText(ch, x, y) 와 같은 자리(textAlign center · alphabetic 기준선 · `${px}px serif`)에 비트맵으로
-  const sc = VS * DPR, k = ch + '@' + px + '@' + sc; let g = GLY[k];
-  if (!g) { const c = document.createElement('canvas'), q = c.getContext('2d'), pad = Math.ceil(px * .35); q.font = `${px}px serif`; const mw = q.measureText(ch).width, lw = mw + pad * 2, lh = px * 1.3 + pad * 2;
-    c.width = Math.max(1, Math.ceil(lw * sc)); c.height = Math.max(1, Math.ceil(lh * sc)); q.setTransform(sc, 0, 0, sc, 0, 0); q.font = `${px}px serif`; q.textAlign = 'center'; q.fillText(ch, lw / 2, pad + px); g = GLY[k] = { c, lw, lh, by: pad + px }; }
+  const g = glyMake(ch, px, VS * DPR);
   ctx.drawImage(g.c, x - g.lw / 2, y - g.by, g.lw, g.lh);
 }
 function glowImg(color) {   // 128px 오프스크린 radialGradient 1회 렌더 후 캐시. 희귀 어종 광채(단계 C #15)
@@ -982,8 +985,9 @@ function pushText(tx) {   // 화면 글자 상한 TXT_MAX: 넘치면 합친 숫�
   V.texts.push(tx); return tx;
 }
 const MT = new Map();   // 2.1 C: measureText 캐시(글꼴+문자열 → 폭). 후반 CPU 의 약 15%가 같은 문자열을 반복해 재던 것(fitNum 은 숫자 하나에 최대 5번). 웹폰트(Jua)가 늦게 로드되면 비움
-const mtw = (c, font, s) => { const k = font + '\u0001' + s; let w = MT.get(k); if (w == null) { if (MT.size > 4000) MT.clear(); const f0 = c.font; c.font = font; w = c.measureText(s).width; c.font = f0; MT.set(k, w); } return w; };
-try { document.fonts.addEventListener('loadingdone', () => { MT.clear(); if (V) { V.needFit = 1; V.hudRefit = 1; } }); } catch (e) {}
+const mtw = (c, font, s) => { const j = /^([\d.]+)px Jua$/.exec(font); return j && j[1] !== '100' ? mtw0(c, '100px Jua', s) * j[1] / 100 : mtw0(c, font, s); };
+const mtw0 = (c, font, s) => { const k = font + '\u0001' + s; let w = MT.get(k); if (w == null) { if (MT.size > 4000) MT.clear(); const f0 = c.font; c.font = font; w = c.measureText(s).width; c.font = f0; MT.set(k, w); } return w; };
+try { document.fonts.addEventListener('loadingdone', e => { MT.clear(); if ([...(e.fontfaces || [])].some(q => /Jua/.test(q.family))) { TXT_BY.clear(); for (const r of TXT_RING) r._key = null; if (NGLY.size) { NGLY.clear(); glyGen++; for (const Q of GLY_PAGES) { Q.x = Q.y = Q.rh = 0; Q.x2.clearRect(0, 0, GLY_PW, GLY_PH); } GLY_PAGES.length = 1; glyPlanQ = null; } } if (V) { V.needFit = 1; V.hudRefit = 1; } }); } catch (e) {}
 const txtW = tx => { const k = V && V.portrait ? 1.3 : 1, sz = Math.min(tx.sz || 23, tx.maxSz || 48) * k; if (tx._mw == null || tx._ms !== tx.s || tx._mz !== sz) { const S = Math.max(1, Math.round(sz * TXT_POP)); tx._mw = mtw(ctx, `${S}px Jua`, tx.s) * sz / S; tx._ms = tx.s; tx._mz = sz; }   // 2.1 C: textImg·fitNum 과 같은 글꼴 크기로 재서(캐시 적중) 비례 환산 — 새 문자열마다 measureText 3번 → 1번
   const f = TXT_POP * (1 + (tx.bump || 0) * .28), w = tx._mw * f, cap = W * (tx.gv != null ? NUM_WMAX * (1 + (tx.bump || 0) * .28) : .4), c = w > cap ? cap / w : 1; return { w: (tx._mw + sz * .22) * f * c + 4, h: sz * 1.26 * f * c }; };   // 외곽선(글자 크기의 22%)까지 포함한 눈에 보이는 폭·높이   // 검증수정1: draw 가 실제로 그리는 크기(팝 최대 1.12 × 합칠 때 튕김 최대 1.28, 폭 40% 상한)로 잼. 기본 크기로 재면 튕기는 동안·가장자리에서 이웃과 겹쳤음. 2.1 D: 획득 숫자(gv)는 폭 50%(fitNum 이 표기로 맞춤)
 function stackText(tx) {   // 특별 글자(희귀·보스·크리·콤보 단계·레벨업·합친 숫자)는 생길 때 겹치면 세로로 비켜 둠: 제자리 → 한 줄 위 → 한 줄 아래 → 두 줄 위 … 가장 가까운 빈 줄(무리가 한쪽으로 길게 뻗지 않게). 이후 겹침은 매 틱 settleTexts
@@ -1400,8 +1404,8 @@ function drawBanner(b) {   // 화면 중앙 가로 띠(#6·#7). 텍스트 좌→
   const k = b.t < .3 ? b.t / .3 : b.t > b.life - .3 ? (b.life - b.t) / .3 : 1, ease = 1 - Math.pow(1 - Math.max(0, k), 3);
   ctx.globalAlpha = Math.max(0, Math.min(1, k * 1.5)); ctx.fillStyle = 'rgba(0,0,0,.45)'; ctx.fillRect(0, y - h / 2, W, h);
   const x = b.t < .3 ? -W * .5 + W * ease : b.t > b.life - .3 ? W * .5 + W * .5 * (1 - ease) : W * .5;   // 들어올 때 좌에서, 나갈 때 우로
-  let fz = b.small ? (V.portrait ? 26 : 30) : (V.portrait ? 32 : 38); ctx.font = `${fz}px Jua`; const tw = mtw(ctx, `${fz}px Jua`, b.s); if (tw > W - 40) { fz = Math.floor(fz * (W - 40) / tw); ctx.font = `${fz}px Jua`; }   // 긴 문구는 폭에 맞게 줄임
-  ctx.textAlign = 'center'; ctx.lineWidth = Math.max(5, fz * .2); ctx.strokeStyle = '#4a2f12'; ctx.strokeText(b.s, x, y + fz * .36); ctx.fillStyle = b.c || '#fff'; ctx.fillText(b.s, x, y + fz * .36); ctx.globalAlpha = 1;
+  let fz = b.small ? (V.portrait ? 26 : 30) : (V.portrait ? 32 : 38); const tw = mtw(ctx, `${fz}px Jua`, b.s); if (tw > W - 40) { fz = Math.floor(fz * (W - 40) / tw); }   // 긴 문구는 폭에 맞게 줄임
+  ctx.textAlign = 'center'; big(ctx, fz, z => { ctx.lineWidth = Math.max(5, fz * .2) / z; ctx.strokeStyle = '#4a2f12'; ctx.strokeText(b.s, x / z, (y + fz * .36) / z); ctx.fillStyle = b.c || '#fff'; ctx.fillText(b.s, x / z, (y + fz * .36) / z); }); ctx.globalAlpha = 1;
 }
 // 떠오르는 숫자·글자 비트맵 캐시(단계 F 2회차 성능). 텍스트 하나당 최대 팝 크기(TXT_POP)로 1회 렌더(외곽선·glow 포함) → 이후 drawImage 로 축소만.
 // 캔버스는 80장 링을 돌려 씀(살아 있는 텍스트 상한 60 < 80 이라 겹치지 않음, 겹쳐도 _owner 확인 후 다시 그림). 화면 배율(VS·DPR)이 바뀌면 다시 그림
@@ -1412,10 +1416,11 @@ const TXT_POP = 1.12;   // 검증수정v1: 링 캔버스 80장 → CPU 작업 �
 // → 흐림 없이: 글자 실루엣을 ⅛ 해상도에 한 번만 채워 그리고(작은 글자라 싸다), 그걸 8배로 늘려(쌍선형 보간 = 부드러운 가장자리) 둘레 여러 방향으로 옅게 겹쳐 깐다 = 번진 광채. 외곽선 밑(stroke 1): 둘레 12방향, 외곽선 위(stroke 0): 제자리 1장
 // (늘려 까는 건 한 장씩만 — 헤드리스는 채우는 픽셀 수가 곧 비용이라, 둘레 겹치기는 ⅛ 캔버스 안에서 끝내고 결과만 한 번 확대)
 const GLOW_Q = 8, GLOW_RING = Array.from({ length: 12 }, (_, i) => [Math.cos(i * Math.PI / 6), Math.sin(i * Math.PI / 6)]); let glowCv = null, glowCv2 = null;
+const F100 = '100px Jua', big = (x, size, f) => { const q = size / 100; x.save(); x.scale(q, q); x.font = F100; f(q); x.restore(); };   // 최적화
 function glowPass(x, tx, c, sc, size, lw, bx, by, stroke) {
   const g = glowCv || (glowCv = document.createElement('canvas')), q = g.getContext('2d', { willReadFrequently: true }), k = sc / GLOW_Q, m = Math.ceil((lw / 2 + 12 / sc) * sc / GLOW_Q) + 2, key = `${tx.s}|${size}|${sc}|${tx.c}|${c.width}`;   // m: 둘레로 번지는 폭만큼 여백(⅛ px)
   const gw = Math.ceil(c.width / GLOW_Q) + m * 2, gh = Math.ceil(c.height / GLOW_Q) + m * 2;
-  if (g._key !== key) { g._key = key; cvFit(g, q, gw, gh); q.setTransform(k, 0, 0, k, m, m); q.font = `${size}px Jua`; q.textAlign = 'center'; q.fillStyle = tx.c; q.fillText(tx.s, bx, by); }   // 두 번째 호출(외곽선 위)은 같은 실루엣 재사용
+  if (g._key !== key) { g._key = key; cvFit(g, q, gw, gh); q.setTransform(k, 0, 0, k, m, m); q.textAlign = 'center'; q.fillStyle = tx.c; big(q, size, z => q.fillText(tx.s, bx / z, by / z)); }   // 두 번째 호출(외곽선 위)은 같은 실루엣 재사용
   let src = g;
   if (stroke) { const h = glowCv2 || (glowCv2 = document.createElement('canvas')), p = h.getContext('2d', { willReadFrequently: true }), R = (lw / 2 + 9 / sc) * sc / GLOW_Q; cvFit(h, p, gw, gh);   // R: 외곽선 반폭 + σ(9 device px), ⅛ px 단위
     for (const f of [1, .55]) { p.globalAlpha = f === 1 ? .13 : .17; for (const [dx, dy] of GLOW_RING) p.drawImage(g, 0, 0, gw, gh, dx * R * f, dy * R * f, gw, gh); } p.globalAlpha = 1; src = h; }
@@ -1423,6 +1428,7 @@ function glowPass(x, tx, c, sc, size, lw, bx, by, stroke) {
 }
 // 검증수정v1 렉: 캔버스 크기 대입(= 새 GPU 버퍼)은 GPU 와 동기화를 기다려 한 번에 수~십수 ms 가 걸릴 때가 있음(여러 마리 동시 포획 순간 draw 튐의 주원인).
 // → 글자·광채 캔버스는 필요할 때만 넉넉히(128·64 px 단위) 키우고, 평소엔 쓸 영역만 지우고 다시 씀. 그릴 때는 원본 영역(pw·ph)만 잘라 씀
+const SCR = {}, scrFor = (pw, ph) => { const w = pw <= 256 ? 256 : pw <= 512 ? 512 : pw <= 1024 ? 1024 : 2048, h2 = ph <= 128 ? 128 : ph <= 256 ? 256 : 512, k = w + 'x' + h2; if (SCR[k]) return SCR[k]; const c = SCR[k] = document.createElement('canvas'); c.width = w; c.height = h2; return c; };   // 최적화
 function cvFit(c, x, pw, ph) { if (c.width < pw || c.height < ph) { c.width = Math.max(c.width, Math.ceil(pw / 128) * 128); c.height = Math.max(c.height, Math.ceil(ph / 64) * 64); } else { x.setTransform(1, 0, 0, 1, 0, 0); x.globalAlpha = 1; x.clearRect(0, 0, pw + 2, ph + 2); } }
 // 검증수정v1 렉: 한꺼번에 여러 마리(평균 7마리)를 잡는 프레임에 새 글자 비트맵이 5~6장 몰려 draw 38ms·롱태스크가 났음 → 한 프레임에 새로 래스터하는 글자는 TXT_BUDGET 장까지(glow 는 2장 몫).
 // 예산이 없으면: 예전 비트맵이 있으면 그것을(합친 숫자는 한 프레임 늦게 새 합계), 없으면 이번 프레임은 건너뜀(다음 프레임에 그림 — 팝 시작이 16~33ms 늦을 뿐). 보스·크리(keep·glow)는 예산이 모자라도 1장은 먼저
@@ -1430,31 +1436,31 @@ const TXT_BUDGET = 3; let txtBudget = TXT_BUDGET;
 // 검증수정v1 렉(핵심): 글자 비트맵을 GPU 캔버스에 그리면 외곽선(strokeText) 한글 도형을 메인 스레드에서 잘게 쪼개느라 새 글자를 처음 화면에 그릴 때 한 장 7~20ms(헤드리스 실측, drawImage 순간에 몰림).
 // 같은 글자를 CPU 캔버스(willReadFrequently)에 그리면 0.2~1ms. → 글자는 CPU 작업 캔버스 1장에 그리고, 결과 영역만 표시용 GPU 캔버스(링)로 한 번 복사해 씀(그 뒤 drawImage 는 싸다).
 // createImageBitmap 은 떠 가는 순간 한 장 4~14ms 라 쓰지 않음(실측)
-const TXT_RING = [], TXT_RING_N = 32; let txtRingI = 0, txtScr = null;   // 표시용 캔버스 32장(화면 글자 상한 TXT_MAX 12 의 2배 넘게, 살아 있는 글자 것은 건너뜀)
-const tiShow = t => t && t.bm && t.bm._owner === t.tx ? t : null;   // 링이 돌아 캔버스를 다른 글자가 가져갔으면 다시 그림
+const TXT_RING = [], TXT_RING_N = 48, TXT_BY = new Map(), tiKey = (tx, size, sc) => [tx.s, size, sc, tx.c, tx.ol || '', tx.glow ? 1 : 0, tx.grad ? tx.grad.join() : ''].join('|'); let txtRingI = 0, txtScr = null;   // 표시용 캔버스 32장(화면 글자 상한 TXT_MAX 12 의 2배 넘게, 살아 있는 글자 것은 건너뜀)
+const tiShow = t => { if (!t || !t.bm || t.bm._key !== t.key) return null; t.bm._use = performance.now(); return t; };   // 링이 돌아 캔버스를 다른 글자가 가져갔으면 다시 그림
 function textImg(tx, size) {
   const sc = VS * DPR; let o = tx._ti; if (o && o.sc === sc && o.size === size && o.s === tx.s && o.col === tx.c && o.ol === tx.ol) return tiShow(o);   // P-1: 합친 숫자는 글자·색이 바뀌면 다시 그림
   if (tx.agg && o && o.sc === sc && performance.now() - o.at < 50) return tiShow(o);   // 2.1 C: 합친 숫자는 합칠 때마다 다시 그리던 것을 50ms(3프레임)에 한 번까지만 — 후반엔 초당 30번 넘게 글자 비트맵을 새로 래스터했음. 마지막 합계는 50ms 안에 반드시 그려짐
+  const key = tiKey(tx, size, sc), hit = tiShow(TXT_BY.get(key)); if (hit) return tx._ti = Object.assign({}, hit, { tx });
   const cost = tx.glow ? 2 : 1, own = !!(o && o.sc === sc && tiShow(o));
   if (txtBudget < cost && !(txtBudget > 0 && !own && (tx.boss || tx.glow))) return own ? tiShow(o) : null;   // 예산 초과: 헌 비트맵 또는 건너뜀
   txtBudget -= cost;
-  const c = txtScr || (txtScr = document.createElement('canvas')), x = c.getContext('2d', { willReadFrequently: true }), lw = Math.max(5, size * .22), pad = lw + 4 + (tx.glow ? 22 / sc : 0);   // willReadFrequently = CPU 캔버스
-  const w = mtw(x, `${size}px Jua`, tx.s), cw = w + pad * 2, ch = size * 1.35 + pad * 2;
-  const pw = Math.max(1, Math.ceil(cw * sc)), ph = Math.max(1, Math.ceil(ch * sc)); cvFit(c, x, pw, ph);
-  x.setTransform(sc, 0, 0, sc, 0, 0); x.font = `${size}px Jua`; x.textAlign = 'center';
+  const lw = Math.max(5, size * .22), pad = lw + 4 + (tx.glow ? 22 / sc : 0);
+  const w = mtw(HMC, `${size}px Jua`, tx.s), cw = w + pad * 2, ch = size * 1.35 + pad * 2;
+  const pw = Math.max(1, Math.ceil(cw * sc)), ph = Math.max(1, Math.ceil(ch * sc)), c = scrFor(pw, ph), x = c.getContext('2d', { willReadFrequently: true }); cvFit(c, x, pw, ph);
+  x.setTransform(sc, 0, 0, sc, 0, 0); x.textAlign = 'center';
   const bx = cw / 2, by = pad + size, dim = { width: pw, height: ph };   // 기준선(alphabetic) 위치. dim: 광채 캔버스 크기 기준(작업 캔버스는 재사용이라 실제 크기가 더 클 수 있음)
   const gq = tx.glow;   // 2.1 C: glow 는 glowPass. 검증수정v1: filter 없이 모든 브라우저 같은 방식
   if (gq) glowPass(x, tx, dim, sc, size, lw, bx, by, 1);
-  x.lineWidth = lw; x.lineJoin = 'round'; x.strokeStyle = tx.ol || '#4a2f12'; x.strokeText(tx.s, bx, by);   // 2.1 D: round — 기본(miter)은 큰 글자에서 '1' 꼭대기에 뾰족한 가시가 솟았음   // 2.1 D: 크리·보스 숫자는 외곽선 색이 다름(tx.ol)
+  x.lineWidth = lw; x.lineJoin = 'round'; x.strokeStyle = tx.ol || '#4a2f12'; big(x, size, z => { x.lineWidth = lw / z; x.strokeText(tx.s, bx / z, by / z); });   // 2.1 D: round — 기본(miter)은 큰 글자에서 '1' 꼭대기에 뾰족한 가시가 솟았음   // 2.1 D: 크리·보스 숫자는 외곽선 색이 다름(tx.ol)
   if (gq) glowPass(x, tx, dim, sc, size, lw, bx, by, 0);
-  if (tx.grad) { const gr = x.createLinearGradient(0, by - size, 0, by); gr.addColorStop(0, tx.grad[0]); gr.addColorStop(.5, tx.grad[1]); gr.addColorStop(1, tx.grad[2]); x.fillStyle = gr; } else x.fillStyle = tx.c;   // P-2: 1억+ 는 세로 그라데이션(광택)
-  x.fillText(tx.s, bx, by);
+  big(x, size, z => { if (tx.grad) { const gr = x.createLinearGradient(0, (by - size) / z, 0, by / z); gr.addColorStop(0, tx.grad[0]); gr.addColorStop(.5, tx.grad[1]); gr.addColorStop(1, tx.grad[2]); x.fillStyle = gr; } else x.fillStyle = tx.c;   // P-2: 1억+ 는 세로 그라데이션(광택)
+  x.fillText(tx.s, bx / z, by / z); });
   // 표시용 캔버스(GPU)로 한 번 옮김: 링에서 이 글자가 쓰던 것 또는 화면에 없는 글자의 것을 골라(키우기만 하고 재사용) 작업 캔버스 영역을 복사 = 한 번만 올림
-  let k = o && o.bm && o.bm._owner === tx ? o.bm : null;
-  if (!k) { for (let i = 0; i < TXT_RING_N; i++) { const j = (txtRingI + i) % TXT_RING_N, r = TXT_RING[j]; if (!r || !r._owner || !V.texts.includes(r._owner)) { txtRingI = (j + 1) % TXT_RING_N; k = r || (TXT_RING[j] = document.createElement('canvas')); break; } }
-    if (!k) { k = TXT_RING[txtRingI]; txtRingI = (txtRingI + 1) % TXT_RING_N; } }
-  k._owner = tx; const kx = k.getContext('2d'); if (k.width < 256) { k.width = 256; k.height = 128; } cvFit(k, kx, pw, ph); kx.drawImage(c, 0, 0, pw, ph, 0, 0, pw, ph);   // 최소 256×128: 너무 작은 캔버스는 GPU 가속이 안 돼 매 프레임 다시 올라감
-  return tx._ti = { tx, bm: k, pw, ph, sc, size, w, cw, ch, bx, by, s: tx.s, col: tx.c, ol: tx.ol, at: performance.now() };
+  let k = null; if (TXT_RING.length < TXT_RING_N) TXT_RING.push(k = document.createElement('canvas')); else for (const r of TXT_RING) if (!k || r._use < k._use) k = r;   // 가장 오래 안 쓴 것
+  if (k._key) TXT_BY.delete(k._key);
+  k._key = key; k._use = performance.now(); const kx = k.getContext('2d'); if (k.width < 256) { k.width = 256; k.height = 128; } cvFit(k, kx, pw, ph); kx.drawImage(c, 0, 0, pw, ph, 0, 0, pw, ph);   // 최소 256×128: 너무 작은 캔버스는 GPU 가속이 안 돼 매 프레임 다시 올라감
+  const made = tx._ti = { tx, key, bm: k, pw, ph, sc, size, w, cw, ch, bx, by, s: tx.s, col: tx.c, ol: tx.ol, at: performance.now() }; TXT_BY.set(key, made); return made;
 }
 // 검증수정v1 렉(최종): 새 글자 비트맵은 어떻게 만들든 GPU 로 처음 올리는 순간 한 장 5~20ms 를 기다림(헤드리스·GPU 공유 실측). 획득 숫자는 글자 종류가 적으니(0~9 · + , × 만 억 조 경 천 백 십 · CRIT!)
 // 글자 한 자씩(모양 = 색·외곽선·광채·그라데이션 × 크기 계단) 큰 아틀라스 캔버스에 한 번만 그려 두고, 숫자는 매 프레임 그 조각을 이어 붙여 그림 → 한 번 본 모양이면 새로 올릴 것이 없음.
@@ -1473,15 +1479,15 @@ function glyAlloc(pw, ph) {   // 선반(shelf) 채우기. 페이지가 다 차�
 const glyStyle = tx => `${tx.c}|${tx.ol || ''}|${tx.glow ? 1 : 0}|${tx.grad ? tx.grad.join(',') : ''}`;
 function glyCell(tx, sk, B, sc, ch) {   // 글자 한 자 조각(뒤·앞 두 겹). 없으면 예산 안에서 만듦, 예산이 없으면 null
   const key = sk + '|' + B + '|' + sc + '|' + ch; let g = NGLY.get(key); if (g) return g;
-  const c = txtScr || (txtScr = document.createElement('canvas')), x = c.getContext('2d', { willReadFrequently: true }), adv = mtw(x, `${B}px Jua`, ch);
+  const adv = mtw(HMC, `${B}px Jua`, ch);
   if (ch === ' ') { g = { adv, sp: 1 }; NGLY.set(key, g); return g; }
   if (glyBudget <= 0) return null; glyBudget--;
   sc = Math.min(sc, 1.5);   // 조각 래스터 배율 상한 1.5(2560 등 큰 화면에서 아틀라스가 넘치지 않게 — 그만큼만 늘려 그림)
-  const lw = Math.max(5, B * .22), pad = lw / 2 + 4 + (tx.glow ? 18 / sc : 0), cw = adv + pad * 2, chh = B * 1.35 + pad * 2, pw = Math.max(1, Math.ceil(cw * sc)), ph = Math.max(1, Math.ceil(chh * sc)), bx = cw / 2, by = pad + B, dim = { width: pw, height: ph }, t1 = { s: ch, c: tx.c };
+  const lw = Math.max(5, B * .22), pad = lw / 2 + 4 + (tx.glow ? 18 / sc : 0), cw = adv + pad * 2, chh = B * 1.35 + pad * 2, pw = Math.max(1, Math.ceil(cw * sc)), ph = Math.max(1, Math.ceil(chh * sc)), bx = cw / 2, by = pad + B, dim = { width: pw, height: ph }, t1 = { s: ch, c: tx.c }, c = scrFor(pw, ph), x = c.getContext('2d', { willReadFrequently: true });
   const L = [];
-  for (let layer = 0; layer < 2; layer++) { cvFit(c, x, pw, ph); x.setTransform(sc, 0, 0, sc, 0, 0); x.font = `${B}px Jua`; x.textAlign = 'center';
-    if (!layer) { if (tx.glow) glowPass(x, t1, dim, sc, B, lw, bx, by, 1); x.lineWidth = lw; x.lineJoin = 'round'; x.strokeStyle = tx.ol || '#4a2f12'; x.strokeText(ch, bx, by); if (tx.glow) glowPass(x, t1, dim, sc, B, lw, bx, by, 0); }
-    else { if (tx.grad) { const gr = x.createLinearGradient(0, by - B, 0, by); gr.addColorStop(0, tx.grad[0]); gr.addColorStop(.5, tx.grad[1]); gr.addColorStop(1, tx.grad[2]); x.fillStyle = gr; } else x.fillStyle = tx.c; x.fillText(ch, bx, by); }
+  for (let layer = 0; layer < 2; layer++) { cvFit(c, x, pw, ph); x.setTransform(sc, 0, 0, sc, 0, 0); x.textAlign = 'center';
+    if (!layer) { if (tx.glow) glowPass(x, t1, dim, sc, B, lw, bx, by, 1); x.lineWidth = lw; x.lineJoin = 'round'; x.strokeStyle = tx.ol || '#4a2f12'; big(x, B, z => { x.lineWidth = lw / z; x.strokeText(ch, bx / z, by / z); }); if (tx.glow) glowPass(x, t1, dim, sc, B, lw, bx, by, 0); }
+    else big(x, B, z => { if (tx.grad) { const gr = x.createLinearGradient(0, (by - B) / z, 0, by / z); gr.addColorStop(0, tx.grad[0]); gr.addColorStop(.5, tx.grad[1]); gr.addColorStop(1, tx.grad[2]); x.fillStyle = gr; } else x.fillStyle = tx.c; x.fillText(ch, bx / z, by / z); });
     const r = glyAlloc(pw, ph); r.c.getContext('2d').drawImage(c, 0, 0, pw, ph, r.x, r.y, pw, ph); L.push(r); }
   g = { adv, cw, ch: chh, bx, by, L, gen: glyGen }; NGLY.set(key, g); return g;
 }
@@ -1492,7 +1498,18 @@ function glyText(tx, size) {   // 획득 숫자 조립 정보. 글자·모양·�
   for (const ch of tx.s) { const g = glyCell(tx, sk, B, sc, ch); if (!g) return o && o.gen === glyGen ? o : null; cells.push(g); aw += g.adv; }
   const k = size / B; return tx._tg = { gl: 1, s: tx.s, size, sk, sc, gen: glyGen, B, k, cells, w: aw * k };
 }
-function drawGly(ti, px, py, s) {   // 뒤 겹 전부 → 앞 겹 전부. 기준선 py, 가운데 px
+const GLS = [];   // 최적화: 합친 숫자 그림. 위 절반 = 뒤 겹, 아래 절반 = 앞 겹(겹치는 순서와 투명도가 예전과 같다)
+function glyJoin(ti, tx) {
+  let e = tx._gs; if (e && e.tx === tx && e.ti === ti) return e;
+  if (!e || e.tx !== tx) { e = null; for (const q of GLS) if (!V.texts.includes(q.tx)) { e = q; break; } if (!e) { if (GLS.length >= 40) return null; const c = document.createElement('canvas'); c.width = 512; c.height = 256; GLS.push(e = { c, x: c.getContext('2d') }); } e.tx = tx; tx._gs = e; }
+  const f = ti.cells.find(g => !g.sp); if (!f) { e.tx = null; return null; }
+  const q = f.L[0].pw / Math.ceil(f.cw * Math.min(ti.sc, 1.5)) * Math.min(ti.sc, 1.5), pad = f.bx - f.adv / 2; let aw = 0; for (const g of ti.cells) aw += g.adv;
+  const pw = Math.ceil((aw + pad * 2) * q) + 2, ph = f.L[0].ph + 2; cvFit(e.c, e.x, pw, ph * 2); e.x.setTransform(1, 0, 0, 1, 0, 0);
+  for (let layer = 0; layer < 2; layer++) { let x = pad; for (const g of ti.cells) { if (!g.sp) { const r = g.L[layer]; e.x.drawImage(r.c, r.x, r.y, r.pw, r.ph, Math.round((x + g.adv / 2 - g.bx) * q), layer * ph, r.pw, r.ph); } x += g.adv; } }
+  e.ti = ti; e.pw = pw; e.ph = ph; e.q = q; e.pad = pad; e.by = f.by; return e;
+}
+function drawGly(ti, px, py, s, tx) {
+  const e = glyJoin(ti, tx); if (e) { const k = ti.k * s, u = k / e.q, x = px - ti.w * s / 2 - e.pad * k, y = py - e.by * k; ctx.drawImage(e.c, 0, 0, e.pw, e.ph, x, y, e.pw * u, e.ph * u); ctx.drawImage(e.c, 0, e.ph, e.pw, e.ph, x, y, e.pw * u, e.ph * u); return; }   // 뒤 겹 전부 → 앞 겹 전부. 기준선 py, 가운데 px
   const k = ti.k * s, x0 = px - ti.w * s / 2;
   for (let layer = 0; layer < 2; layer++) { let x = x0; for (const g of ti.cells) { const a = g.adv * k; if (!g.sp) { const r = g.L[layer]; ctx.drawImage(r.c, r.x, r.y, r.pw, r.ph, x + a / 2 - g.bx * k, py - g.by * k, g.cw * k, g.ch * k); } x += a; } }
 }
@@ -1503,13 +1520,17 @@ function glyPlan() {   // 다음 항해에 나올 획득 숫자 모양 목록(�
     for (const cm of [J ? 1.4 : 1]) { out.push([g0 * cm, {}]); out.push([g0 * cm * 3, J >= 2 ? { crit: 1 } : { crit: 1, quiet: 1 }]); if (f.beh === 'boss') out.push([g0 * cm * mod('boss') * (1 + E.bossG), { boss: 1 }]); } }
   return out;
 }
-let glyPlanQ = null, glyPlanAt = 0;
+let glyPlanQ = null, glyPlanAt = 0, busyAt = 0; for (const e of ['pointerdown', 'click', 'keydown', 'wheel', 'touchmove']) document.addEventListener(e, () => { busyAt = performance.now(); }, { capture: true, passive: true });
+const resting = () => performance.now() - busyAt > 600;   // 최적화
 function glyWarm() {   // 항구·로비에서 쉬는 틈에 다음 항해 숫자 모양을 미리 조각으로(30ms 마다 4자). 항해 중엔 하지 않음(새 조각 = GPU 동기화)
-  if (!V && MODE) { try { const cw = cv.clientWidth || innerWidth, chh = cv.clientHeight || innerHeight, [lw, lh] = chh > cw ? WORLD.port : WORLD.land, sc0 = Math.min(cw / lw, chh / lh) * Math.min(2, window.devicePixelRatio || 1), pk = chh > cw ? 1.3 : 1;   /* 항구에선 캔버스가 숨어 VS 가 옛값 → 창 크기로 항해 배율을 미리 셈(resize 와 같은 식) */
+  if (!V && MODE && resting()) { try { const cw = cv.clientWidth || innerWidth, chh = cv.clientHeight || innerHeight, [lw, lh] = chh > cw ? WORLD.port : WORLD.land, sc0 = Math.min(cw / lw, chh / lh) * Math.min(2, window.devicePixelRatio || 1), pk = chh > cw ? 1.3 : 1;   /* 항구에선 캔버스가 숨어 VS 가 옛값 → 창 크기로 항해 배율을 미리 셈(resize 와 같은 식) */
     if (!glyPlanQ || performance.now() - glyPlanAt > 5000) { glyPlanAt = performance.now(); const seen = new Set(); glyPlanQ = [];
       for (const [g, o] of glyPlan().concat([[0, { xp: 1 }]])) { const tx = o.xp ? { c: '#9fe0a8', sz: 20 } : num(0, 0, g, o); if (o.quiet) { tx.c = '#ffd36b'; tx.glow = 0; } const B = glyBk(Math.round(tx.sz * TXT_POP * pk)), sk = glyStyle(tx), key = sk + '|' + B; if (seen.has(key)) continue; seen.add(key);
         for (const ch of GLY_CH + (o.crit && !o.quiet ? 'CRIT!' : '')) glyPlanQ.push([tx, sk, B, ch]); } }
-    glyBudget = 4; while (glyPlanQ.length && glyBudget > 0) { const [tx, sk, B, ch] = glyPlanQ.shift(); glyCell(tx, sk, B, sc0, ch); } } catch (e) {} }
+    const k0 = Math.min(3, Math.ceil(sc0)); if (k0 !== SPR_K) { SPR_K = k0; for (const s in sprites) if (!s.endsWith('@' + SPR_K)) delete sprites[s]; }
+    const gq = [...({ rock: '🪨 🌿 🐚', coral: '🪸 🌺 🌿', wreck: '⚓ 🪨 🛶 🪸', deep: '🪨 💀 🕳️', fantasy: '✨ 🔮 🌟 💎', heaven: '🌠 🪐 ⭐ 🔱' }[(MAPS[S.map] || MAPS[0]).deco] || '').split(' ').map(c => [c, 26]), ['👑', 16], ['🎁', 32], ['🍾', 32], ['💣', 30], ['💨', 14]].find(([c, p]) => c && !GLY[c + '@' + p + '@' + sc0]); if (gq) glyMake(gq[0], gq[1], sc0);
+    const nf = !gq && unlockedFish().find(f => !sprites[f.id + '@' + SPR_K] || !sprites[f.id + '@' + SPR_K].white); if (nf) spriteWhite(nf);
+    const wt = performance.now(); glyBudget = gq || nf ? 0 : 4; while (glyPlanQ.length && glyBudget > 0 && performance.now() - wt < 5) { const [tx, sk, B, ch] = glyPlanQ.shift(); glyCell(tx, sk, B, sc0, ch); } } catch (e) {} }
   setTimeout(() => (window.requestIdleCallback ? requestIdleCallback(glyWarm, { timeout: 500 }) : glyWarm()), !V && glyPlanQ && glyPlanQ.length ? 30 : V ? 1500 : 300);
 }
 setTimeout(glyWarm, 1500);
@@ -1551,14 +1572,14 @@ function draw() {
       ctx.fillStyle = '#ff6b6b'; ctx.fillRect(fs.x - bw / 2, by, bw * Math.max(0, Math.min(1, fs.hpShown / fs.max)), bh);   // 잔량 띠(#2c): 늦게 따라오는 붉은 띠 위에 실제 hp
       ctx.fillStyle = fs.boss ? '#ff8fab' : fs.hit ? '#ffd36b' : hard ? '#ff8f6b' : '#7dff8a'; ctx.fillRect(fs.x - bw / 2, by, bw * Math.max(0, fs.hp / fs.max), bh); }
     if (fs.boss) glyph('👑', 16, fs.x, fs.y - sp.h / 2 - 14);
-    if (fs.scared > 0) { ctx.font = '14px serif'; ctx.textAlign = 'center'; ctx.fillText('💨', fs.x - fs.dir * sp.w * .5, fs.y - sp.h * .4); }
+    if (fs.scared > 0) { glyph('💨', 14, fs.x - fs.dir * sp.w * .5, fs.y - sp.h * .4); }
   }
   // 효과
   for (const fx of V.fx) {
     if (fx.type === 'bolt') { const a = 1 - fx.t / fx.life;   // 2.1 C: shadowBlur 30(캔버스에서 가장 비싼 연산) 대신 같은 하늘색의 넓고 옅은 선 2겹(둥근 이음)으로 번짐을 그림. 원래 선 3겹은 그대로
       for (const [w, col] of [[44, `rgba(127,216,255,${a * .12})`], [28, `rgba(127,216,255,${a * .2})`], [14, `rgba(140,220,255,${a * .5})`], [7, `rgba(210,240,255,${a})`], [3, `rgba(255,255,255,${a})`]]) { ctx.strokeStyle = col; ctx.lineWidth = w; const gl = w > 14; ctx.lineJoin = gl ? 'round' : 'miter'; ctx.lineCap = gl ? 'round' : 'butt'; ctx.beginPath(); fx.pts.forEach((p, i) => { const jx = i ? rnd(-9, 9) : 0, jy = i ? rnd(-9, 9) : 0; i ? ctx.lineTo(p.x + jx, p.y + jy) : ctx.moveTo(p.x, p.y); }); ctx.stroke(); }
       ctx.lineJoin = 'miter'; ctx.lineCap = 'butt'; }
-    if (fx.type === 'bomb') { if (!fx.done) { ctx.font = '30px serif'; ctx.textAlign = 'center'; ctx.fillText('💣', fx.x, fx.y + 10); ctx.fillStyle = '#fff'; ctx.font = '14px Jua'; ctx.fillText((fx.fuse - fx.t).toFixed(1), fx.x, fx.y - 22); } else { const k = 1 - fx.boom / .35; ctx.fillStyle = `rgba(255,170,60,${(1 - k) * .45})`; ctx.beginPath(); ctx.arc(fx.x, fx.y, fx.r * (.4 + k), 0, 6.28); ctx.fill();
+    if (fx.type === 'bomb') { if (!fx.done) { glyph('💣', 30, fx.x, fx.y + 10); ctx.textAlign = 'center'; ctx.fillStyle = '#fff'; ctx.font = '14px Jua'; ctx.fillText((fx.fuse - fx.t).toFixed(1), fx.x, fx.y - 22); } else { const k = 1 - fx.boom / .35; ctx.fillStyle = `rgba(255,170,60,${(1 - k) * .45})`; ctx.beginPath(); ctx.arc(fx.x, fx.y, fx.r * (.4 + k), 0, 6.28); ctx.fill();
       ctx.strokeStyle = `rgba(255,220,120,${1 - k})`; ctx.lineWidth = 14 * (1 - k) + 3; ctx.beginPath(); ctx.arc(fx.x, fx.y, fx.r * (.5 + k * .9), 0, 6.28); ctx.stroke();
       ctx.strokeStyle = `rgba(255,255,255,${(1 - k) * .8})`; ctx.lineWidth = 4; ctx.beginPath(); ctx.arc(fx.x, fx.y, fx.r * (.2 + k * 1.15), 0, 6.28); ctx.stroke(); } }
     if (fx.type === 'jet') { ctx.fillStyle = 'rgba(160,230,255,.9)'; ctx.beginPath(); ctx.arc(fx.x, fx.y, 14, 0, 6.28); ctx.fill(); ctx.strokeStyle = 'rgba(255,255,255,.6)'; ctx.lineWidth = 3; ctx.beginPath(); ctx.moveTo(fx.x, fx.y); ctx.lineTo(fx.x - fx.vx * .06, fx.y - fx.vy * .06); ctx.stroke(); }
@@ -1618,7 +1639,7 @@ function draw() {
     ctx.globalAlpha = Math.min(1, ((tx.life || 1.25) - tx.t) * 1.8) * (tx.a || 1);   // tx.a: 단계 0~1 경험치 숫자 반투명
     const jit = tx.shk && tx.t < .35 ? tx.shk * (1 - tx.t / .35) : 0, w = ti.w * s, fh = ti.size * s;   // 큰 자릿수: 처음 0.35초 짧은 흔들림
     const px = Math.max(w / 2 + 6, Math.min(W - w / 2 - 6, tx.x)) + (jit ? rnd(-jit, jit) : 0), py = (tx.keep ? Math.min(SAFE.b - fh * .3, tx.y) : Math.max(SAFE.t + fh * .9, Math.min(SAFE.b - fh * .3, tx.y))) + (jit ? rnd(-jit, jit) * .6 : 0);   // P-3: 위 HUD·아래 능력바를 피하는 안전 영역 안으로(특별 글자는 settleTexts 가 이미 위끝을 맞춤 — 여기서 또 누르면 서로 겹침)
-    const paint = () => ti.gl ? drawGly(ti, px, py, s) : ctx.drawImage(ti.bm, 0, 0, ti.pw, ti.ph, px - ti.bx * s, py - ti.by * s, ti.cw * s, ti.ch * s);
+    const paint = () => ti.gl ? drawGly(ti, px, py, s, tx) : ctx.drawImage(ti.bm, 0, 0, ti.pw, ti.ph, px - ti.bx * s, py - ti.by * s, ti.cw * s, ti.ch * s);
     paint();
     if (tx.shine && tx.t < .25) { ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = (1 - tx.t / .25) * .55; paint(); ctx.globalCompositeOperation = 'source-over'; } }   // 광택: 처음 0.25초 밝게 번쩍
   ctx.globalAlpha = 1;
@@ -1716,11 +1737,21 @@ function renderPanel() {
   if (t === 'tree') {
     const cell = 66, pad = 40, vs = TREE.filter(vis), px = n => pad + n.x * cell + cell / 2, py = n => pad + n.y * cell + cell / 2;
     const lines = vs.flatMap(n => n.link.filter(l => l > n.id && vis(TREE_BY[l])).map(l => { const m = TREE_BY[l], on = own(n.id) && own(l); return `<line x1="${px(n)}" y1="${py(n)}" x2="${px(m)}" y2="${py(m)}" stroke="${on ? '#ffd36b' : 'rgba(140,190,255,.5)'}" stroke-width="5"/>`; })).join('');
-    const nodes = vs.map(n => { const l = tlv(n.id), mx = l >= n.max, sz = n.key ? 58 : 50;
-      return `<div class="tn ${n.key ? 'key' : ''} ${l ? 'own' : 'avail'}${mx ? ' max' : ''}${canBuyNode(n) ? ' ok' : ''}" data-id="${n.id}" style="left:${pad + n.x * cell + (cell - sz) / 2}px;top:${pad + n.y * cell + (cell - sz) / 2}px" title="${n.name}">${n.icon}${n.max > 1 ? `<span class="lv">${l}/${n.max}</span>` : ''}${mx ? '' : `<span class="pr">💰${fmt(nodeCost(n))}</span>`}</div>`; }).join('');
+    const one = n => { const l = tlv(n.id), mx = l >= n.max, sz = n.key ? 58 : 50;
+      return `<div class="tn ${n.key ? 'key' : ''} ${l ? 'own' : 'avail'}${mx ? ' max' : ''}${canBuyNode(n) ? ' ok' : ''}" data-id="${n.id}" style="left:${pad + n.x * cell + (cell - sz) / 2}px;top:${pad + n.y * cell + (cell - sz) / 2}px" title="${n.name}">${n.icon}${n.max > 1 ? `<span class="lv">${l}/${n.max}</span>` : ''}${mx ? '' : `<span class="pr">💰${fmt(nodeCost(n))}</span>`}</div>`; }, htm = new Map(vs.map(n => [n.id, one(n)]));
+    const bind = el => bindBuy(el, () => canBuyNode(TREE_BY[el.dataset.id]), () => buyNode(el.dataset.id), () => selectNode(el.dataset.id)), T0 = $('tree');
+    if (T0 && T0._htm) { const old = T0._htm, tmp = document.createElement('template'); let ch = 0;
+      if (T0._lines !== lines) { T0.querySelector('svg').innerHTML = lines; T0._lines = lines; }
+      const els = {}; for (const el of T0.querySelectorAll('.tn')) { els[el.dataset.id] = el; el.classList.remove('sel'); }
+      let prev = T0.querySelector('svg'); for (const [id, t] of htm) { let el = els[id]; if (!el || old.get(id) !== t) { tmp.innerHTML = t; const nw = tmp.content.firstChild; bind(nw); ch = 1; if (el) el.replaceWith(nw); else prev.after(nw); el = nw; } delete els[id]; prev = el; }
+      for (const id in els) els[id].remove(); T0._htm = htm;
+      if (ch) for (const a of T0.getAnimations({ subtree: true })) if (a.animationName === 'pulse') a.currentTime = 0;   // 전부 새로 만들 때처럼 반짝임 박자를 맞춘다
+      if (renderPanel._ts) { const w = $('treewrap'), [x, y] = renderPanel._ts; if (w.scrollLeft !== x) w.scrollLeft = x; if (w.scrollTop !== y) w.scrollTop = y; } else { const w = $('treewrap'); w.scrollLeft = pad + C.x * cell + cell / 2 - w.clientWidth / 2; w.scrollTop = pad + C.y * cell + cell / 2 - w.clientHeight / 2; }
+      if (sel) selectNode(sel); return; }
+    const nodes = [...htm.values()].join('');
     Pn.innerHTML = `<div class="treewrap" id="treewrap"><div class="tree" id="tree" style="width:${TW * cell + pad * 2}px;height:${TH * cell + pad * 2}px"><svg width="${TW * cell + pad * 2}" height="${TH * cell + pad * 2}">${lines}</svg>${nodes}</div></div>`;
     const wrap = $('treewrap');
-    Pn.querySelectorAll('.tn').forEach(el => bindBuy(el, () => canBuyNode(TREE_BY[el.dataset.id]), () => buyNode(el.dataset.id), () => selectNode(el.dataset.id)));
+    $('tree')._htm = htm; $('tree')._lines = lines; Pn.querySelectorAll('.tn').forEach(bind);
     if (renderPanel._ts) { wrap.scrollLeft = renderPanel._ts[0]; wrap.scrollTop = renderPanel._ts[1]; }
     else { wrap.scrollLeft = pad + C.x * cell + cell / 2 - wrap.clientWidth / 2; wrap.scrollTop = pad + C.y * cell + cell / 2 - wrap.clientHeight / 2; }
     wrap.addEventListener('scroll', () => { renderPanel._ts = [wrap.scrollLeft, wrap.scrollTop]; });
@@ -1981,6 +2012,19 @@ window.tuna = { speed: setSpeed, sim: dt => { if (V) update(dt); }, get S() { re
   RELICS, RELIC_TIERS, RELIC, relicUpCost, pickRelic, relicTierAt, relicGap: t => relicGapT(t ?? relicCt()), relicGapT, relicDry, relicOpenTiers, collectRelic, relicLog: () => RELIC_LOG,
   // 단계 F: 진행 밸런스 손잡이(측정·조정용)
   textImg, TXT_RING, gly: () => ({ n: NGLY.size, gen: glyGen, pages: GLY_PAGES.length, queue: glyPlanQ ? glyPlanQ.length : -1 }), ECON, goldMul, xpMul, capK, lifeFor, COMBO, earlyK, balance: () => ({ econGold: ECON.gold, econXp: ECON.xp, xpEarly: ECON.xpEarly.slice(), xpMul: xpMul(), earlyK: MODE ? earlyK() : null, earlyRamp: MODE && MODE.earlyRamp ? MODE.earlyRamp.slice() : null, fishCap: mod('fishCap'), capK: MODE ? capK() : null, earlyCap: MODE && MODE.earlyCap || null, earlyLv: MODE && MODE.earlyLv || null, maxFish: MODE ? maxFish() : null, bornT: SPAWN.bornT, lifeDist: SPAWN.lifeDist.slice(), capBase: SPAWN.capBase, respawnSingle: SPAWN.respawnSingle, modeGold: mod('gold'), modeXp: mod('xp'), modeHp: mod('hp'), modeNet: mod('net') }) };
+
+// ═══════════ 최적화: 미리 준비 ═══════════
+// 처음 쓰는 이모지는 글꼴을 찾느라 한 글자에 수 ms 가 걸려, 항구·탭·정산을 처음 열 때 한꺼번에 멈췄다. 쉬는 틈에 조금씩 미리 찾아 둔다. 화면에는 보이지 않는다
+(() => {
+  const idle = f => window.requestIdleCallback ? requestIdleCallback(f, { timeout: 1500 }) : setTimeout(f, 60);
+  const src = [...document.scripts].map(s => s.textContent).join('') + document.body.textContent, em = [...new Set(src.match(/\p{Extended_Pictographic}\uFE0F?/gu) || [])], ko = [...new Set(src.match(/[가-힣]/g) || [])].join('') + '0123456789abcABC';
+  const box = document.createElement('div'); box.style.cssText = 'position:fixed;left:0;top:0;width:10px;height:10px;overflow:hidden;visibility:hidden;pointer-events:none;contain:strict'; document.body.appendChild(box);
+  const jobs = [];
+  while (em.length) { const t = em.splice(0, 3).join(''); jobs.push(() => { box.style.font = '26px Jua'; box.textContent = t; void box.scrollWidth; }); }
+  const step = () => { if (V || !resting()) return setTimeout(() => idle(step), V ? 1500 : 300); const j = jobs.shift(); if (!j) return box.remove(); try { j(); } catch (e) {} setTimeout(() => idle(step), 25); };
+  const font = () => { try { document.fonts.load('16px Jua', ko); } catch (e) {} }, L = $('juaCss'); if (L._ok) font(); else L.addEventListener('load', () => setTimeout(font));
+  setTimeout(() => idle(step), 250); setTimeout(() => Sound.prewarm(), 400);
+})();
 </script>
 </body>
 </html>

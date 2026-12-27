@@ -83,9 +83,9 @@
         make() {
           const g = grp(2.5, -19.4, 8.8); imesh(build([[rbox(3.4, 2.6, 1.2, 0.2), '#7a4520', [0, 0, 0.6]], ...[-1, 1].map(s => [cyl(1.3, 1.3, 0.4, 28), '#ffd84a', [s * 1.6, 0, 1.3], 1, [0, Math.PI / 2, 0]])]), true, false, g); this.b = new T.Group(); this.b.position.z = 1.9; g.add(this.b);
           imesh(build([[lathe([[0.001, -1.6], [1.1, -1.4], [1.35, -0.4], [1.1, 1.5], [0.95, 4.2], [1.2, 4.4], [1.2, 4.9], [0.85, 4.9], [0.8, 3.5]], 36), '#e0402a'], [tor(1.24, 0.13, 32, 8), '#ffd84a', [0, 0, 0.4]], [tor(1.08, 0.12, 32, 8), '#ffd84a', [0, 0, 2.6]]]), true, false, this.b); this.g = g; },
-        run(k, now, dt) {
+        run(k, now, dt, st) {
           shotT -= dt; this.b.rotation.set(-0.55, 0.35 * Math.sin(now * 0.4), 0); this.b.position.z = 1.9 - 0.5 * clamp(shotT - 1.1, 0, 0.5);
-          if (shotT <= 0 && k >= 1) { shotT = 1.6; const s = shots.find(s => s.t >= 1); if (s) { s.t = 0; s.x = 2.5 + (Math.random() - 0.5) * 50; s.y = 6 + Math.random() * 26; s.z = 20 + Math.random() * 7; } W.say('shot'); for (let i = 0; i < 12; i++) puff(2.5, -17, 15, (Math.random() - 0.5) * 3, 2 + Math.random() * 3, 1 + Math.random() * 2, 0.8, 1.2, 0.8, [1, 0.94, 0.85]); }
+          if (shotT <= 0 && k >= 1) { shotT = st === 6 ? 1.6 : 3.2; const s = shots.find(s => s.t >= 1); if (s) { s.t = 0; s.x = 2.5 + (Math.random() - 0.5) * 50; s.y = 6 + Math.random() * 26; s.z = 20 + Math.random() * 7; } W.say('shot'); for (let i = 0; i < 12; i++) puff(2.5, -17, 15, (Math.random() - 0.5) * 3, 2 + Math.random() * 3, 1 + Math.random() * 2, 0.8, 1.2, 0.8, [1, 0.94, 0.85]); }
           for (const s of shots) if (s.t < 1) { s.t += dt / 1.3; const u = Math.min(1, s.t), x = 2.5 + (s.x - 2.5) * u, y = -17 + (s.y + 17) * u, z = 14 + (s.z - 14) * u + Math.sin(u * Math.PI) * 5; P.bowl.add(x, y, z, 5, now * 6, now * 4); puff(x, y, z, 0, 0, 0, 0.6, 0.6, 0.7, [1, 0.8, 0.4]); if (s.t >= 1) L.firework(x, y, z, 34); } } }
     ];
     const all = [...SIGHTS, ...EXTRA], ready = s => { if (!s.g) s.make(); }; let next = 0;

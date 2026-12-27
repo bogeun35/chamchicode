@@ -13,6 +13,7 @@
     g: {}, vfx: [], texts: [], shakes: [],
   };
   function resetWorld() {
+    W.level = null;   // 지난 판의 끝 화면 표시가 남으면 대기실에서 쥐가 움직이지 않는다
     W.inst = []; W.nextId = 1; W.frame = 0; W.player = null; W.vfx = []; W.texts = []; W.shakes = [];
     W.g = {
       pause: false, game_speed: 1, game_state: 'start', wave_index: 0, in_combat: false,

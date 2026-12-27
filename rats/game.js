@@ -47,11 +47,11 @@
   const I = { left: 0, right: 0, up: 0, down: 0, move_force: 0, interact: false, enter: false, back: false, pause: false, card_left: 0, card_right: 0, card_up: 0, card_down: 0, stats: false, inspect: false, mouse_selecting: false, mx: 0, my: 0, click: false };
   addEventListener('keydown', e => { if (['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Space', 'Tab'].includes(e.code)) e.preventDefault(); if (!keys.has(e.code)) pressed.add(e.code); keys.add(e.code); });
   addEventListener('keyup', e => keys.delete(e.code));
-  addEventListener('blur', () => keys.clear());
+  addEventListener('blur', () => { keys.clear(); TOUCH.id = null; TOUCH.active = TOUCH.moved = false; });   // 끌던 채로 창을 벗어나면 스틱이 남아 키보드를 덮는다
   // 터치·마우스: 화면 아무 곳이나 눌러 끌면 가상 스틱(원작 o_mobile 스틱처럼 거리/반지름 = move_force), 짧게 탭하면 선택
   const TOUCH = { id: null, sx: 0, sy: 0, x: 0, y: 0, t: 0, moved: false, tap: false, tapX: 0, tapY: 0, active: false };
   addEventListener('pointerdown', e => { if (TOUCH.id !== null) return; Object.assign(TOUCH, { id: e.pointerId, sx: e.clientX, sy: e.clientY, x: e.clientX, y: e.clientY, t: performance.now(), moved: false, active: true }); });
-  addEventListener('pointermove', e => { if (e.pointerId !== TOUCH.id) return; TOUCH.x = e.clientX; TOUCH.y = e.clientY; if (Math.hypot(TOUCH.x - TOUCH.sx, TOUCH.y - TOUCH.sy) > 10) TOUCH.moved = true; });
+  addEventListener('pointermove', e => { if (e.pointerId !== TOUCH.id) return; if (e.pointerType === 'mouse' && !e.buttons) { TOUCH.id = null; TOUCH.active = TOUCH.moved = false; return; } TOUCH.x = e.clientX; TOUCH.y = e.clientY; if (Math.hypot(TOUCH.x - TOUCH.sx, TOUCH.y - TOUCH.sy) > 10) TOUCH.moved = true; });
   const up = e => { if (e.pointerId !== TOUCH.id) return; if (!TOUCH.moved && performance.now() - TOUCH.t < 350) { TOUCH.tap = true; TOUCH.tapX = e.clientX; TOUCH.tapY = e.clientY; } TOUCH.id = null; TOUCH.active = false; };
   addEventListener('pointerup', up); addEventListener('pointercancel', up);
   function readInput() {
