@@ -48,11 +48,20 @@
   addEventListener('keydown', e => { if (['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Space', 'Tab'].includes(e.code)) e.preventDefault(); if (!keys.has(e.code)) pressed.add(e.code); keys.add(e.code); });
   addEventListener('keyup', e => keys.delete(e.code));
   addEventListener('blur', () => { keys.clear(); TOUCH.id = null; TOUCH.active = TOUCH.moved = false; });   // 끌던 채로 창을 벗어나면 스틱이 남아 키보드를 덮는다
+  addEventListener('keydown', e => { if (e.code === 'KeyF' && !e.repeat && !e.ctrlKey && !e.metaKey) FULL.toggle(); });
+  addEventListener('pointerup', e => { const d = Math.min(window.devicePixelRatio || 1, 2), h = FULL.hit && FULL.hit(e.clientX * d, e.clientY * d); if (h && !TOUCH.moved) { TOUCH.id = null; TOUCH.active = false; FULL.toggle(); } });   // 이 누름은 여기서 끝. 커진 화면의 다른 단추까지 눌리지 않게
   // 터치·마우스: 화면 아무 곳이나 눌러 끌면 가상 스틱(원작 o_mobile 스틱처럼 거리/반지름 = move_force), 짧게 탭하면 선택
   const TOUCH = { id: null, sx: 0, sy: 0, x: 0, y: 0, t: 0, moved: false, tap: false, tapX: 0, tapY: 0, active: false };
   addEventListener('pointerdown', e => { if (TOUCH.id !== null) return; Object.assign(TOUCH, { id: e.pointerId, sx: e.clientX, sy: e.clientY, x: e.clientX, y: e.clientY, t: performance.now(), moved: false, active: true }); });
-  addEventListener('pointermove', e => { if (e.pointerId !== TOUCH.id) return; if (e.pointerType === 'mouse' && !e.buttons) { TOUCH.id = null; TOUCH.active = TOUCH.moved = false; return; } TOUCH.x = e.clientX; TOUCH.y = e.clientY; if (Math.hypot(TOUCH.x - TOUCH.sx, TOUCH.y - TOUCH.sy) > 10) TOUCH.moved = true; });
-  const up = e => { if (e.pointerId !== TOUCH.id) return; if (!TOUCH.moved && performance.now() - TOUCH.t < 350) { TOUCH.tap = true; TOUCH.tapX = e.clientX; TOUCH.tapY = e.clientY; } TOUCH.id = null; TOUCH.active = false; };
+  addEventListener('pointermove', e => { if (e.pointerId !== TOUCH.id) return; if (e.pointerType === 'mouse' && !e.buttons) { TOUCH.id = null; TOUCH.active = TOUCH.moved = false; return; } TOUCH.x = e.clientX; TOUCH.y = e.clientY; const dx = TOUCH.x - TOUCH.sx, dy = TOUCH.y - TOUCH.sy, d = Math.hypot(dx, dy); if (d > 10) TOUCH.moved = true;
+    if (d > 40) { TOUCH.sx += dx * (d - 40) / d; TOUCH.sy += dy * (d - 40) / d; } });   // 스틱 가운데가 따라온다: 방향을 바꾸려고 커서를 멀리 끌고 가지 않게
+  const HOV = { x: 0, y: 0, moved: false }; addEventListener('pointermove', e => { if (e.pointerType === 'mouse' && (e.movementX || e.movementY || HOV.x !== e.clientX || HOV.y !== e.clientY)) { HOV.x = e.clientX; HOV.y = e.clientY; HOV.moved = true; } });
+  // 전체화면: 설정, 대기실 단추, F 키. 다른 창 안에서 막혀 있으면 안내를 띄운다
+  const FULL = { msg: 0, text: '', get on() { return !!document.fullscreenElement; }, toggle() {
+    if (this.on) { document.exitFullscreen(); return; } const no = () => { this.text = window.parent !== window ? '이 창에서는 전체화면이 막혀 있어요. 게임만 새 창으로 열어 주세요' : '이 브라우저에서는 전체화면이 안 돼요'; this.msg = 240; };
+    const el = document.documentElement; if (!el.requestFullscreen || !document.fullscreenEnabled) return no();
+    el.requestFullscreen({ navigationUI: 'hide' }).then(() => { try { navigator.keyboard && navigator.keyboard.lock && navigator.keyboard.lock(['Escape']).catch(() => 0); } catch (e) { } }, no); } };   // Esc 는 게임의 멈춤으로 쓰고, 길게 누르면 전체화면에서 나온다
+  const up = e => { if (e.pointerId !== TOUCH.id) return; if ((!TOUCH.moved || W.level && W.g.game_state === 'reward' && !W.g.flow) && performance.now() - TOUCH.t < 350) { TOUCH.tap = true; TOUCH.tapX = e.clientX; TOUCH.tapY = e.clientY; } TOUCH.id = null; TOUCH.active = false; };
   addEventListener('pointerup', up); addEventListener('pointercancel', up);
   function readInput() {
     const k = c => keys.has(c), p = c => pressed.has(c);
@@ -64,6 +73,7 @@
       if (d > 4) { I.stick = { dx, dy, force: Math.min(d / R, 1) }; I.move_force = I.stick.force; I.left = dx < 0 ? 1 : 0; I.right = dx > 0 ? 1 : 0; I.up = dy < 0 ? 1 : 0; I.down = dy > 0 ? 1 : 0; }
     }
     I.click = TOUCH.tap; I.mx = TOUCH.tapX * (window.devicePixelRatio > 1 ? Math.min(window.devicePixelRatio, 2) : 1); I.my = TOUCH.tapY * (window.devicePixelRatio > 1 ? Math.min(window.devicePixelRatio, 2) : 1); TOUCH.tap = false;
+    const dp = window.devicePixelRatio > 1 ? Math.min(window.devicePixelRatio, 2) : 1; I.hx = HOV.x * dp; I.hy = HOV.y * dp; I.hmoved = HOV.moved && !TOUCH.active; HOV.moved = false; if (I.hmoved) I.mouse_selecting = true;
     I.card_left = p('ArrowLeft') || p('KeyA') ? 1 : 0; I.card_right = p('ArrowRight') || p('KeyD') ? 1 : 0; I.card_up = p('ArrowUp') || p('KeyW') ? 1 : 0; I.card_down = p('ArrowDown') || p('KeyS') ? 1 : 0;
     I.interact = p('KeyE') || p('Space') || p('Enter'); I.enter = p('Enter') || p('Space') || p('KeyE'); I.enter_held = k('Enter') || k('Space') || k('KeyE');
     I.back = p('Escape') || p('Backspace'); I.pause = p('Escape') || p('KeyP'); I.stats = k('Tab'); I.inspect = p('KeyQ');
@@ -199,7 +209,7 @@
     CAM.shake_x = 0; CAM.shake_y = 0;                                                                                  // L134–135
   }
 
-  window.RatsGame = { TOUCH, CHARS, CHAR, MAIN, MAIN_CATS, main_upgrade_get_price, get SAVE() { return SAVE; }, save, load, I, readInput, keys, WAVES, wave_create, newLevel,
+  window.RatsGame = { TOUCH, FULL, CHARS, CHAR, MAIN, MAIN_CATS, main_upgrade_get_price, get SAVE() { return SAVE; }, save, load, I, readInput, keys, WAVES, wave_create, newLevel,
     collectables_distribute, collectables_create, CAM, stepCamera,
     unlockCharacter(k) { if (!SAVE.characters_unlocked.includes(k) && !SAVE.characters_to_unlock.includes(k)) { SAVE.characters_to_unlock.push(k); save(); } },
     collectUpgrade(obj) { if (!SAVE.upgrades_collected.includes(obj) && !obj.includes('o_roll_upgrade')) { SAVE.upgrades_collected.push(obj); save(); } },

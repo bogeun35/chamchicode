@@ -172,14 +172,14 @@
       g.save(); g.translate(x, y); g.scale(s, s); g.globalAlpha = a * (un || sv.is_bought ? 1 : .35); g.drawImage(A.iconSprite('talent_' + n.icon), -16, -16); g.restore(); g.globalAlpha = a;
       if (sel) { g.strokeStyle = '#ffffff'; g.lineWidth = 2 * s; g.beginPath(); g.roundRect(x - 23 * s, y - 23 * s, 46 * s, 46 * s, 10 * s); g.stroke(); if (ui.lerp_buy > .01) { g.fillStyle = '#ffd25c'; g.fillRect(x - 18 * s, y + 16 * s, 36 * s * ui.lerp_buy, 3 * s); } }
     });
-    const n = tr[ui.tsel] || tr[0], sv = st(ck, n);
+    const ov = UI.over(ui.hits, G.I), n = (ov && ov[0] === 'n' ? tr[+ov.slice(1)] : tr[ui.tsel]) || tr[0], sv = st(ck, n);   // 마우스를 올린 칸의 설명을 먼저
     const lines = UI.fmt(UI.T(n.name), (() => { const e = {}; n.create(e); return n.special(e); })()).split('\n');
     const px = X0 + 380 * s, py = Y0 + 70 * s;
     g.globalAlpha = a; UI.rr(g, px - 12 * s, py - 18 * s, 244 * s, (lines.length * 15 + 62) * s, 12 * s, 'rgba(14,8,40,.55)');
     lines.forEach((l, k) => { l = l.replace(/^- /, ''); let z = 10 * s; const w = UI.richWidth(g, UI.parseRich(l), z); if (w > 222 * s) z *= 222 * s / w; UI.drawRich(g, px, py + k * 15 * s, l, z, a, 'left', t); });
     const buy = !sv.is_bought && isUnlocked(ck, n), can = buy && n.price <= G.SAVE.coins, status = sv.is_equipped ? '쓰는 중 · 눌러서 쉬기' : sv.is_bought ? '눌러서 쓰기' : !buy ? '이어진 앞칸이 먼저예요' : can ? `꾹 눌러 사기 · ${n.price}` : `치즈가 모자라요 · ${n.price}`;
     ui.hits.push(UI.btn(g, px + 95 * s, py + (lines.length * 15 + 20) * s, 190 * s, 26 * s, status, sv.is_bought || can, s, 'n' + ui.tsel), UI.btn(g, X0 + Wp - 28 * s, Y0 + 26 * s, 26 * s, 22 * s, '✕', false, s, 'close'));
-    UI.textOutline(g, X0 + 490 * s, Y0 + Hp - 24 * s, (UI.touch ? '' : '방향키 고르기 · Esc 뒤로 · ') + '이어진 한 줄만 쓸 수 있어요', 8 * s, '#c3b9e6', '#1d1630', a);
+    UI.textOutline(g, X0 + 490 * s, Y0 + Hp - 24 * s, (UI.touch ? '' : '마우스를 올리면 설명 · Esc 뒤로 · ') + '이어진 한 줄만 쓸 수 있어요', 8 * s, '#c3b9e6', '#1d1630', a);
   }
 
   window.RatsTalents = { TREES, equipAll, stepTree, drawTree, onWaveEnd() {} };

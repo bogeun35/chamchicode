@@ -436,7 +436,7 @@ void main() { vec2 g = vec2(0.); float ao = 1., R0 = length(u); vec3 a = uM;
   function lobby(dt, tm) {
     const D = sets(), P0 = W.player, it = RatsWorld.R.inter || [], hi = k => { const e = it.find(q => q.id === k); return e ? e.lerp : 0; }; ground(512, 352, 188, 83, col('#4a9a78'), 0, [.30, .16, .085]); globes(512, 352, [-268, -118, 24], [276, -84, 15]);
     for (const [x, y, s] of TREES) put(D.tree, x, y, s, x); for (const [n, x, y] of RatsWorld.R.lobby || []) if (n.startsWith('plant')) put(D[n], x, y + 2, 1, Math.sin(tm * 1.4 + x) * .12);
-    put(D.rocket, 509, 293, .96, 0, .10 * hi('rocket')); put(D.desk, 394, 350, .92, 0, .10 * hi('computer')); put(D.cabin, 626, 395, .95, 0, .10 * hi('cabin'));
+    put(D.rocket, 509, 293, .96, 0, .26 * hi('rocket')); put(D.desk, 394, 350, .92, 0, .26 * hi('computer')); put(D.cabin, 626, 395, .95, 0, .26 * hi('cabin'));
     for (const e of it) if (e.lerp > .02) { const [x, y, rx, ry] = { rocket: [509, 294, 40, 19], computer: [394, 351, 62, 27], cabin: [626, 396, 56, 27] }[e.id], w = 1 + .03 * Math.sin(tm * 5); q(2, x, y, 0, rx * w, 0, ry * w, .10, CO.gold, .95 * e.lerp, 0, 1, .004); q(0, x, y, 0, rx * 1.2, 0, ry * 1.2, 0, CO.gold, .22 * e.lerp, 1, 1); }
     const bl = .75 + .25 * Math.sin(tm * 3); light(394, 346, 40, CO.mint, .5 * bl, 80); light(626, 412, 16, CO.gold, .35, 60);
     for (let i = 0; i < 14; i++) { const t = tm * .08 + i * .618, k = t % 1, a = i * 2.4 + Math.floor(t) * 1.7, r0 = .25 + .7 * ((i * 37 % 100) / 100); q(0, 512 + Math.cos(a) * 180 * r0 + Math.sin(t * 9) * 5, 352 + Math.sin(a) * 78 * r0 - k * 60, k * 60, 2.4, 0, 2.4, 0, i % 3 ? CO.gold : CO.cream, .6 * Math.sin(k * Math.PI), 1); }

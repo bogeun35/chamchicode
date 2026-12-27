@@ -49,6 +49,7 @@
   }
   function hitAt(L, x, y) { const h = (L || []).find(q => x >= q.x && x <= q.x + q.w && y >= q.y && y <= q.y + q.h); return h ? h.k : null; }
   const hit = (L, I) => hitAt(L, I.mx, I.my);
+  const over = (L, I) => I.mouse_selecting && !UI_touching() ? hitAt(L, I.hx, I.hy) : null, UI_touching = () => RatsGame.TOUCH.active;   // 마우스를 올린 것
   const press = L => { const T0 = RatsGame.TOUCH, d = RatsMain.V.dpr; return T0.active ? hitAt(L, T0.x * d, T0.y * d) : null; };   // 지금 누르고 있는 것
   function sheet(g, x, y, w, h, s) { const q = g.createLinearGradient(0, y, 0, y + h); q.addColorStop(0, '#3d3178'); q.addColorStop(1, '#231a4c'); rr(g, x, y + 4 * s, w, h, 18 * s, 'rgba(8,4,24,.55)'); rr(g, x, y, w, h, 18 * s, '#7565bd'); rr(g, x + 2.5 * s, y + 2.5 * s, w - 5 * s, h - 5 * s, 16 * s, q); }
   function coin(g, x, y, str, px, color = '#fff8d8', alpha = 1, align = 'left') { setFont(g, px); const w = g.measureText(str).width, k = px / 10, x0 = align === 'center' ? x - (w + 14 * k) / 2 : x; g.save(); g.globalAlpha = alpha; g.translate(x0 + 6 * k, y); g.scale(k * .85, k * .85); g.drawImage(RatsArt.sprite('coin_ui'), -8, -9); g.restore(); textOutline(g, x0 + 14 * k, y, str, px, color, '#1d1630', alpha, 'left'); }
@@ -165,6 +166,7 @@
     const h = lines.length * lh, x = D.x, y = D.y + 6 * u * (1 - D.lerp);
     panel(g2, x - (width + 20 * u) * D.xscl / 2, y - 8 * u, (width + 20 * u) * D.xscl, (h + 16 * u) * D.yscl, .9 * D.lerp);
     lines.forEach((l, i) => drawRich(g2, x, y + i * lh + lh / 2, l.s, px, D.lerp, 'center', t));
+    textOutline(g2, g2.canvas.width / 2, g2.canvas.height - 72 * u, touch ? '카드를 누르면 설명, 한 번 더 누르면 골라요' : '마우스를 올리면 설명, 누르면 골라요   ·   ← → 고르기, Enter 결정', 9 * u, '#ffffff', '#1d1630', D.lerp);
   }
   // ---- 결과 화면 (Draw_64 L10–136) ----------------------------------------------------------------
   function drawEndScreen(g, L, u, W, H, t) {
@@ -181,5 +183,5 @@
     L.end_y = py + ph - 24 * s;
   }
 
-  window.RatsUI = { touch, who, btn, hit, press, sheet, coin, TAG, T, fmt, parseRich, setFont, textOutline, drawRich, richWidth, panel, rr, drawWaveBar, drawTitle, drawEndless, drawDarken, drawCards, drawDescription, drawEndScreen, FONT };
+  window.RatsUI = { touch, who, btn, hit, hitAt, over, press, sheet, coin, TAG, T, fmt, parseRich, setFont, textOutline, drawRich, richWidth, panel, rr, drawWaveBar, drawTitle, drawEndless, drawDarken, drawCards, drawDescription, drawEndScreen, FONT };
 })();

@@ -137,7 +137,7 @@
       if (p.delay_invulnerable > 0) { p.invulnerable = true; if (p.delay_white <= 0) p.delay_white = p.timer_white; p.delay_invulnerable--; if (p.delay_invulnerable <= 0) p.delay_white = 0; }   // L437–446
       const I = G.I, scene = RatsWorld.R.scene;
       const canMove = (W.g.in_lobby || W.g.circle_range > 0) && !W.g.pause && !RatsMain.SC.trans && !['entrance', 'hurt', 'dead'].includes(p.state)
-        && !(W.g.game_state === 'reward' && false) && !(W.level && W.level.show_end_results);   // L466 (키보드는 보상 화면에서도 걸을 수 있음)
+        && (W.g.game_state !== 'reward' || W.g.flow) && !(W.level && W.level.show_end_results);   // L466 (카드를 고르는 동안에는 제자리. 좌우 키가 카드와 밥돌이를 함께 움직이지 않게)
       const dir = I.stick ? point_direction(0, 0, I.stick.dx, I.stick.dy) : point_direction(0, 0, I.right - I.left, I.down - I.up);   // o_input_Step_1 L169 (스틱은 L308–323)
       const isMoving = (I.up || I.down || I.left || I.right) && canMove ? 1 : 0;                                      // L469
       const speed = p.vel * I.move_force * (1 + p.final_bonus_movement_speed);                                        // L471

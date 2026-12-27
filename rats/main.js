@@ -11,8 +11,8 @@
     const w = Math.round(innerWidth * V.dpr), h = Math.round(innerHeight * V.dpr);
     cv.width = w; cv.height = h; cv.style.width = innerWidth + 'px'; cv.style.height = innerHeight + 'px';
     V.w = w; V.h = h;
-    V.scale = Math.max(Math.floor(Math.min(w / 640, h / 360)), 1);   // L56–58 은 round — 웹 창에선 넘치지 않게 내림
-    V.portrait = h > w; if (V.portrait) V.scale = Math.max(1, Math.floor(w / 360));   // 세로 폰: 원작엔 없는 화면이라 GUI 를 폭 기준으로
+    V.scale = Math.max(Math.min(w / 640, h / 360), 1);   // L56–58 은 round — 웹 창에선 넘치지 않게 내림
+    V.portrait = h > w; if (V.portrait) V.scale = Math.max(1, w / 360);   // 세로 폰: 원작엔 없는 화면이라 GUI 를 폭 기준으로
     V.camW = Math.max(640, w / V.scale); V.camH = Math.max(360, h / V.scale);                // L62–66
   }
   addEventListener('resize', resize); resize();
@@ -54,11 +54,14 @@
     if (SC.name === 'menu') {
       const I = G.I; if (SC.trans) return; if (RatsPause.menu) { RatsPause.step(I); return; }
       if (I.pause || I.click && UI.hit(RatsPause.hits, I) === 'opt') { RatsPause.openMenu(); return; }
+      if (I.click && UI.hit(RatsPause.hits, I) === 'full') return;
       if (I.enter && RatsGL.ready()) goto('lobby'); return;
     }
     RatsWorld.tick();
     G.stepCamera();
   }
+  // 지금 화면에서 그 자리가 전체화면 단추인가
+  G.FULL.hit = (x, y) => { if (SC.trans) return false; if (SC.name === 'menu' || W.g.pause && RatsWorld.R.scene === 'game') { const h = UI.hitAt(RatsPause.hits, x, y); return h === 'full' || typeof h === 'number' && (SC.name !== 'menu' || RatsPause.menu) && RatsPause.kind(h) === 'full'; } return SC.name === 'lobby' && !RatsWorld.R.ui && UI.hitAt(RatsWorld.R.hits, x, y) === 'full'; };
   window.RatsTick = tick; window.RatsRender = () => render();
   // 테스트용 손잡이 (허브 콘솔에서 rats.step(초) 등)
   window.rats = { step(sec = 1) { for (let i = 0; i < sec * 60; i++) tick(); render(); }, get W() { return RatsCombat.W; }, get save() { return RatsGame.SAVE; }, goto: n => enterScene(n), mute() { RatsSound.setVolume('sfx', 0); RatsSound.setVolume('bgm', 0); } };
@@ -72,13 +75,14 @@
     else {
       const cam = G.CAM, k = (V.portrait ? V.w / 420 : Math.min(V.w / 640, V.h / 360)) / cam.size, vw = V.w / k, vh = V.h / k;   // 원작: 카메라 ≥ 640×360 을 창 전체에 늘려 그림(Draw_77)
       const cx = cam.x + cam.xoffset - vw / 2 + (cam.view_shake_x || 0) * RatsGL.FX.shake, cy = cam.y + cam.yoffset - vh / 2 + (cam.view_shake_y || 0) * RatsGL.FX.shake;   // L47–51
+      window.RatsMain.view = { x: cx, y: cy, k };
       if (gl3) { if (SC.name === 'lobby') RatsGL.stage('lobby', cx + vw / 2, cy + vh / 2, vw, vh, V.dpr); else RatsGL.render(cx + vw / 2, cy + vh / 2, vw, vh, V.dpr); }
       g.setTransform(k, 0, 0, k, -cx * k, -cy * k);
       RatsWorld.drawWorld(g, { x: cx, y: cy, w: vw, h: vh, k, gl: gl3 });
       g.setTransform(1, 0, 0, 1, 0, 0);
       RatsWorld.drawGUI(g, V.scale, V.w, V.h, SC.t);
     }
-    drawTransition();
+    drawTransition(); const F = G.FULL; if (F.msg > 0) { F.msg--; const u = V.scale; UI.textOutline(g, V.w / 2, V.h * .5, F.text, Math.min(13 * u, V.w / 34), '#ffd25c', '#120c24', Math.min(1, F.msg / 30)); }
   }
   function drawMenu() {
     const u = V.scale, W0 = V.w, H0 = V.h;
@@ -89,7 +93,7 @@
     UI.textOutline(g, W0 / 2, y + 2.5 * k, '로켓 밥돌이', 46 * k, '#8a3d14', '#2a1546'); UI.textOutline(g, W0 / 2, y, '로켓 밥돌이', 46 * k, '#ffd25c', '#2a1546');
     UI.textOutline(g, W0 / 2, y + 36 * k, '원작 「로켓 쥐 (ROCKET RATS)」 · 무료 팬 이식판', 9.5 * k, '#ffffff', '#2a1546');
     if (RatsPause.menu) { RatsPause.draw(g, u, W0, H0); return; }
-    const by = H0 - (V.portrait ? 90 : 44) * u, pul = 1 + .02 * dcos(performance.now() / 4); RatsPause.hits = [UI.btn(g, W0 / 2, by, 150 * u * pul, 28 * u * pul, RatsGL.ok ? UI.touch ? '톡 눌러 시작' : '시작 · Enter' : '불러오는 중', true, u, 'start'), UI.btn(g, W0 - 40 * u, 20 * u, 60 * u, 20 * u, '설정', false, u, 'opt')];
+    const by = H0 - (V.portrait ? 90 : 44) * u, pul = 1 + .02 * dcos(performance.now() / 4); RatsPause.hits = [UI.btn(g, W0 / 2, by, 150 * u * pul, 28 * u * pul, RatsGL.ok ? UI.touch ? '톡 눌러 시작' : '시작 · Enter' : '불러오는 중', true, u, 'start'), UI.btn(g, W0 - 40 * u, 20 * u, 60 * u, 20 * u, '설정', false, u, 'opt'), UI.btn(g, W0 - 120 * u, 20 * u, 84 * u, 20 * u, (G.FULL.on ? '작은 화면' : '전체화면') + (UI.touch ? '' : ' · F'), false, u, 'full')];
     UI.textOutline(g, 6 * u, H0 - 9 * u, '그림·소리는 새로 만든 무료 팬 이식판입니다', 7 * u, '#c3b9e6', '#120c24', 1, 'left');
   }
   function drawTransition() {

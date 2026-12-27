@@ -14,7 +14,7 @@
   const PROP_ORIGIN = { rocket: [37, 131], upgrades_area: [67, 43], cabin: [53, 113], plant_01: [7, 10], plant_02: [5, 12], plant_03: [8, 11] };
   // 상호작용 (par_interactable): 기본 반지름 24, 로켓 48 (-8,-8), 컴퓨터 48
   const INTER = [{ id: 'rocket', x: 516, y: 296, range: 48, ox: -8, oy: -8 }, { id: 'computer', x: 389, y: 338, range: 48, ox: 0, oy: 0 }, { id: 'cabin', x: 626, y: 402, range: 24, ox: 0, oy: 0 }];
-  R.inter = INTER; R.lobby = LOBBY_PROPS;
+  R.inter = INTER; R.lobby = LOBBY_PROPS; R.hits = [];
   function enterLobby() {
     C.resetWorld(); R.scene = 'lobby';
     Object.assign(W.g, { game_state: 'start', in_combat: false, in_lobby: true, room_width: 1024, room_height: 704, circle_x: 512, circle_y: 352, circle_range: 0 });   // o_lobby_setup_Create_0 L4–15
@@ -41,6 +41,8 @@
   function lobbyTick() {
     const P = W.player, I = G.I;
     if (R.ui) { RatsLobbyUI.step(R.ui, I); if (R.ui.closed) R.ui = null; }
+    if (I.click && I.interact && UI.hit(R.hits, I) === null) I.interact = false;   // 마우스·손가락은 물건이나 말풍선을 눌렀을 때만
+    if (I.click && UI.hit(R.hits, I) === 'full') I.interact = I.pause = false;
     for (const it of INTER) {
       it.sel = !R.ui && !RatsMain.SC.trans && P && point_distance(it.x + it.ox, it.y + it.oy, P.x, P.y) <= it.range;   // par_interactable_Step_0 L17–20
       it.lerp = it.sel ? lerp(it.lerp, 1, .1 + .2 * it.lerp) : lerp(it.lerp, 0, .3);
@@ -181,17 +183,20 @@
     }
     const live = L.cards.filter(c => c.available);
     const noOptions = U.state.options.length <= 0;
+    L.card_age = (L.card_age || 0) + 1; const ready = L.card_age > 24;   // 카드가 나오고 0.4초는 눌러도 고르지 않는다
     if (live.length) {
       if (I.card_left) L.card_selected_x = Math.max(0, L.card_selected_x - 1);
       if (I.card_right) L.card_selected_x = Math.min(live.length - 1, L.card_selected_x + 1);
       if (I.card_left || I.card_right) S('upgrade_hover');
-      live.forEach((c, i) => { c.is_selected = c.lerp_in > .8 && i === L.card_selected_x; });
-      if (I.click) { const hit = live.find(c => c.screen && Math.abs(I.mx - c.screen.x) < c.screen.w && Math.abs(I.my - c.screen.y) < c.screen.h); if (hit) { L.card_selected_x = live.indexOf(hit); live.forEach(c => c.is_selected = c === hit); confirmCard(L, hit); return; } }
+      const at = (x, y) => live.findIndex(c => c.screen && Math.abs(x - c.screen.x) < c.screen.w && Math.abs(y - c.screen.y) < c.screen.h);
+      if (I.mouse_selecting) { const h = at(I.hx, I.hy); if (h >= 0 && h !== L.card_selected_x && live[h].lerp_in > .8) { L.card_selected_x = h; S('upgrade_hover'); } }
+      live.forEach((c, i) => { c.is_selected = c.lerp_in > .8 && i === L.card_selected_x; c.sel_t = c.is_selected ? (c.sel_t || 0) + 1 : 0; });
+      if (I.click) { const h = at(I.mx, I.my); if (h >= 0) { if (ready && live[h].sel_t > 10) { confirmCard(L, live[h]); return; } if (h !== L.card_selected_x) { L.card_selected_x = h; S('upgrade_hover'); } } }   // 설명이 뜬 카드만 고를 수 있다. 처음 누르면 설명부터
     }
     const sel = live.find(c => c.is_selected);
     L.desc.upgrade = sel ? sel.upgrade : null;
     if (sel && sel.screen) { L.desc.x = sel.screen.x; L.desc.y = 132 * RatsMain.V.scale + 72 * RatsMain.V.scale; }   // L410–416
-    if ((I.enter && sel) || (noOptions && L.cards.length === 0)) confirmCard(L, sel);
+    if ((I.enter && sel && ready) || (noOptions && L.cards.length === 0)) confirmCard(L, sel);
   }
   function confirmCard(L, c) {   // L861–988
     const noOptions = U.state.options.length <= 0;
@@ -220,7 +225,7 @@
       delay += 5 + 3 * (u.is_rare ? 1 : 0);                                               // L446, L469
       S(u.is_rare ? 'upgrade_rare_pops' : 'upgrade_normal_pops');
     });
-    L.card_selected_x = 0;
+    L.card_selected_x = 0; L.card_age = 0;
   }
   function stepCards(L) {
     for (const c of L.cards) {
@@ -305,6 +310,7 @@
     const pat = g.createPattern(A.moonTile(kind), 'repeat'); g.fillStyle = pat; g.fillRect(cx - r - 64, cy - r - 64, r * 2 + 128, r * 2 + 128);
     g.restore();
   }
+  const I_over = L => G.I.hmoved ? UI.over(L.hits, G.I) : null;
   function drawGUI(g, u, Wd, Ht, t) {
     if (R.scene === 'lobby') {
       RatsLobbyUI.drawHUD(g, u, Wd, Ht, t, INTER, R.ui); if (R.ui) RatsLobbyUI.draw(g, R.ui, u, Wd, Ht, t);
@@ -323,6 +329,7 @@
     UI.drawDescription(g, L.desc, u, t);
     UI.drawEndScreen(g, L, u, Wd, Ht, t);
     if (L.show_end_results && L.press_restart_delay <= 0) {
+if (I_over(L) != null) L.button_sel = I_over(L);
 L.hits = ['retry_button', 'lobby_button'].map((k, i) => UI.btn(g, Wd / 2 + (i ? 1 : -1) * 66 * u, L.end_y || Ht / 2 + 110 * u, 124 * u, 26 * u, UI.T(k), L.button_sel === i, u, i));
     }
     if (W.g.pause) RatsPause.draw(g, u, Wd, Ht); else if (UI.touch && L.lerp_end_game < .3) UI.btn(g, Wd - 22 * u, 20 * u, 26 * u, 22 * u, 'Ⅱ', false, u);
