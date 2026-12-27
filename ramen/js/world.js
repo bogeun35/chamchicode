@@ -40,9 +40,12 @@
     }
     const G = { rawPack: A.pack(), bowl: A.bowl({}), brick: A.brick(), tearL: A.halfPack(-1), tearR: A.halfPack(1), box: build([[rbox(0.98, 0.98, 0.86, 0.05), '#ffffff', [0, 0, 0.44], 1, 0, (x, y, z) => Math.abs(z) > 0.4 ? A.at(A.R.box, 0.5 + x * 0.3, 0.45 + y * 0.12) : A.at(A.R.box, Math.abs(x) > Math.abs(y) ? 0.5 + y * 0.96 : 0.5 + x * 0.96, 0.5 - z * 1.1)]]) };
     const P = { rawPack: pool(G.rawPack, 620), bowl: pool(G.bowl, 900), brick: pool(G.brick, 420), box: pool(G.box, 40), coin: pool(A.coin(), 200, false), bub: pool(A.bubble(), 420, false), crumb: pool(A.crumb(), 60, false), grain: pool(A.grain('#e8431c'), 90, false), clump: pool(build([...A.mound(0.17, 0.1, 14, 16, 0.014), ...A.mound(0.17, 0.08, 14, 10, 0.014).map(p => { const q = p.slice(); q[4] = [Math.PI, 0, 0]; return q; })]), 90, false) };
+    // 그릇은 거리에 따라 세 가지 모형으로 나눠 그린다. 공장에서는 수백 개가 한꺼번에 나온다
+    { const B0 = P.bowl, add0 = B0.add; P.bowl1 = pool(A.bowlFar({}, 1), 900); P.bowl2 = pool(A.bowlFar({}, 2), 900); P.bowl2.m.castShadow = false;
+      B0.add = function (x, y, z, s, rz, rx) { const c = cam.position, d = ((x - c.x) ** 2 + (y - c.y) ** 2 + (z - c.z) ** 2) / Math.max(1, (s || 1) ** 2); if (d < 12) add0.call(B0, x, y, z, s, rz, rx); else (d < 90 ? P.bowl1 : P.bowl2).add(x, y, z, s, rz, rx); }; }
     const VP = { rawPack: pool(G.rawPack, 100, true, VM), bowl: pool(G.bowl, 100, true, VM), brick: pool(G.brick, 4, true, VM), box: pool(G.box, 40, true, VM), tearL: pool(G.tearL, 2, true, VM), tearR: pool(G.tearR, 2, true, VM), crumb: pool(A.crumb(), 24, true, VM), grain: pool(A.grain('#e8431c'), 110, true, VM), leaf: pool(A.grain('#4fae3a'), 14, true, VM) };
     let topKey = '';
-    function setTops(u) { const k = ['onion', 'egg', 'cheese', 'cake', 'kimchi'].map(q => u[q] || 0).join(''); if (k !== topKey) { topKey = k; P.bowl.m.geometry.dispose(); P.bowl.m.geometry = VP.bowl.m.geometry = A.bowl(u); } }
+    function setTops(u) { const k = ['onion', 'egg', 'cheese', 'cake', 'kimchi'].map(q => u[q] || 0).join(''); if (k !== topKey) { topKey = k; P.bowl.m.geometry.dispose(); P.bowl.m.geometry = VP.bowl.m.geometry = A.bowl(u); [1, 2].forEach(i => { const m = P['bowl' + i].m; m.geometry.dispose(); m.geometry = A.bowlFar(u, i); }); } }
 
     // 김과 먼지: 밝은 동그라미
     const puffMat = new T.ShaderMaterial({ transparent: true, depthWrite: false, vertexShader: 'attribute vec4 iP; attribute vec4 iC; varying vec2 u; varying vec4 c; void main(){ u=uv*2.-1.; c=iC; vec4 p=viewMatrix*vec4(iP.xyz,1.); p.xy+=position.xy*iP.w; gl_Position=projectionMatrix*p; }', fragmentShader: 'varying vec2 u; varying vec4 c; void main(){ float a=1.-smoothstep(.05,1.,length(u)); a*=a*(3.-2.*a); gl_FragColor=vec4(c.rgb,c.a*a); }' });

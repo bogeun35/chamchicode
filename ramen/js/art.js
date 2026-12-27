@@ -166,6 +166,19 @@
     if (t.kimchi) for (const [x, y, a] of [[0, 0.03, 0.3], [0.035, 0.05, 1.5], [-0.02, 0.06, 2.4], ...(t.kimchi > 1 ? [[-0.09, 0.02, 0.9], [-0.05, -0.07, 1.9], [0.05, -0.01, 2.8], [0.02, 0.1, 0.1]] : [])]) p.push([rbox(0.085, 0.045, 0.014, 0.006), '#e5321c', [x, y, 0.236], 1, [0.3, 0.2, a]], [rbox(0.035, 0.04, 0.016, 0.006), '#ffe3b8', [x + 0.03, y + 0.02, 0.236], 1, [0.2, 0.3, a]]);
     return build(shift(p, 0, 0, UPZ));
   }
+  // 멀리서 보는 그릇: 같은 색과 크기, 훨씬 적은 면. far 1 = 몇 걸음 밖, 2 = 아주 멀리
+  function bowlFar(t, far) {
+    const n = far > 1 ? 9 : 14, box = (w, d, h) => new T.BoxGeometry(w, d, h), p = [[lathe([[0.15, -0.075], [0.238, 0.182], [0.253, 0.193], [0.226, 0.17]], n), '#fff6e2'], [cyl(0.2295, 0.1865, 0.155, n, 0, 0, true), '#ff6a1c', [0, 0, 0.0475]], ...(far > 1 ? [] : [[cyl(0.2365, 0.2335, 0.011, n, 0, 0, true), '#ff6a1c', [0, 0, 0.1425]]]),
+      [new T.CircleGeometry(0.228, n), '#ffffff', [0, 0, 0.16], 1, 0, flat(R.broth, 0.47)], ...shift(mound(0.158, 0.074, far > 1 ? 7 : 12, 0, 0.0078), -0.008, 0.012, 0.156)];
+    if (t.onion) for (const [a, b, z] of [[-0.06, -0.1, 0.212], [0.02, -0.115, 0.214], [-0.115, -0.03, 0.206], [0.0, 0.1, 0.216], [-0.17, 0.1, 0.168], [0.17, 0.1, 0.168], [0.1, -0.17, 0.168]].slice(0, far > 1 ? 4 : 7)) p.push([cyl(0.026, 0.026, 0.012, far > 1 ? 4 : 6), a * b > 0 ? '#4fae3a' : '#7ccf5c', [a, b, z], 1, [0.3 * Math.sin(a * 90), 0.3, 0]]);
+    if (t.egg) p.push([ball(0.076, far > 1 ? 6 : 10), '#ffffff', [0.082, -0.06, 0.212], [1, 1, 0.3]], [ball(0.043, far > 1 ? 5 : 8), '#ff9a16', [0.082, -0.06, 0.23], [1, 1, 0.55]]);
+    if (t.cheese) p.push([sheet(2, 2, (u, v) => { const x = (u - 0.5) * 0.19, y = (v - 0.5) * 0.19; return [x, y, 0.024 - (x * x + y * y) * 3.4]; }), '#ffd21f', [-0.062, 0.055, 0.217], 1, [0.1, -0.12, 0.5]]);
+    if (t.cheese > 1) p.push([sheet(2, 2, (u, v) => { const x = (u - 0.5) * 0.19, y = (v - 0.5) * 0.19; return [x, y, 0.024 - (x * x + y * y) * 3.4]; }), '#ffb81c', [0.055, 0.075, 0.228], 1, [0.14, 0.1, 1.2]]);
+    if (t.cake) for (const [x, y, a] of [[-0.09, -0.075, 0.4], [-0.02, -0.02, 1.4], [0.02, 0.1, 2.3], ...(t.cake > 1 ? [[0.11, 0.03, 0.9], [-0.12, 0.02, 2], [0.03, -0.13, 0.1]] : [])]) p.push([box(0.038, 0.11, 0.036), '#fffdf6', [x, y, 0.23], 1, [0, 0, a]]);
+    if (t.kimchi) for (const [x, y, a] of [[0, 0.03, 0.3], [0.035, 0.05, 1.5], [-0.02, 0.06, 2.4], ...(t.kimchi > 1 ? [[-0.09, 0.02, 0.9], [-0.05, -0.07, 1.9], [0.05, -0.01, 2.8], [0.02, 0.1, 0.1]] : [])]) p.push([box(0.085, 0.045, 0.014), '#e5321c', [x, y, 0.238], 1, [0.3, 0.2, a]]);
+    if (t.kimchi) p.push([box(0.1, 0.016, 0.12), '#2a4632', [-0.1, 0.14, 0.23], 1, [0.35, 0, 0.7]]);
+    return build(shift(p, 0, 0, 0.08));
+  }
   const coin = () => build([[cyl(0.13, 0.13, 0.035, 20), '#ffc82e'], [tor(0.115, 0.018, 20, 6), '#ffdc5e', [0, 0, 0.017]], [tor(0.115, 0.018, 20, 6), '#ffdc5e', [0, 0, -0.017]], [cyl(0.06, 0.06, 0.05, 14), '#ffe88a']]);
   const pot = () => build([[lathe([[0.001, 0], [0.38, 0], [0.435, 0.02], [0.46, 0.07], [0.47, 0.30], [0.505, 0.31], [0.51, 0.33], [0.49, 0.342], [0.447, 0.33], [0.438, 0.3], [0.43, 0.2]], 36), '#ffbf3a'], [lathe([[0.4635, 0.09], [0.4655, 0.13]], 36), '#ffd873'], [cyl(0.436, 0.436, 0.006, 32), '#ffffff', [0, 0, 0.28], 1, 0, flat(R.water, 0.9)],
     ...[1, -1].map(s => [tube([[0.46 * s, -0.1, 0.24], [0.57 * s, -0.09, 0.25], [0.6 * s, 0, 0.255], [0.57 * s, 0.09, 0.25], [0.46 * s, 0.1, 0.24]], 0.027, 14, 8), '#6e3512'])]);
@@ -202,5 +215,5 @@
   }
   const sleeve = () => build([[lathe([[0.05, 0.016], [0.062, 0.002], [0.074, 0.008], [0.078, 0.03], [0.074, 0.052], [0.066, 0.058]], 32), '#ff7a2b'], [lathe([[0.064, 0.055], [0.076, 0.075], [0.083, 0.12], [0.088, 0.22], [0.095, 0.6]], 32), '#fff1d6']]);
 
-  window.Art = { C, R, draw, carpet, at, flat, build, smooth, up, cyl, ball, lathe, tor, tube, rbox, sheet, mound, shift, egg, packParts, packTop: q => build(packParts(R.packO, q).slice(0, 1)), pack: q => build(packParts(R.packO, q)), halfPack, brick, bowl, coin, pot, nood, stove, flame, stool, burner, soup, crumb, grain, bubble, paw, sleeve };
+  window.Art = { C, R, draw, carpet, at, flat, build, smooth, up, cyl, ball, lathe, tor, tube, rbox, sheet, mound, shift, egg, packParts, packTop: q => build(packParts(R.packO, q).slice(0, 1)), pack: q => build(packParts(R.packO, q)), halfPack, brick, bowl, bowlFar, coin, pot, nood, stove, flame, stool, burner, soup, crumb, grain, bubble, paw, sleeve };
 })();
