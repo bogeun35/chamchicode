@@ -60,7 +60,7 @@
   const G = W.menuC.getContext('2d'), CH = 202, WHAT = u => u.price ? 'price' : u.id === 'helper' ? 'wAll' : u.st === 5 && u.stat !== 'crank' ? 'rate' : u.stat, ROW = ['', '#ff9a55', '#ffc23c', '#f0764a', '#7fb6d6', '#8fce5a'];
   let cards = [], menuKey = '', menuIn = 0, hover = null, menuHover = null, pics = 0, flash = null; const PIC = {};
   const stOf = u => u.price ? S.stage : u.on || (u.st === C.scopeOf(S.stage) ? S.stage : u.st); // 그 강화품이 듣는 기계
-  function info(c) { if (c.n) return C.nextStage(S, c.n); const u = c.u, l = S.up[c.id] || 0, op = C.open(u, S); return l >= C.maxOf(u, S) || !op && u.st < C.scopeOf(S.stage) ? null : { cost: C.cost(u, l), lock: !op }; } // 지나간 줄은 산 것으로 친다
+  function info(c) { if (c.n) return C.nextStage(S, c.n); const u = c.u, l = S.up[c.id] || 0, op = C.open(u, S); return l >= C.maxOf(u, S) || !op && u.st < C.scopeOf(S.stage) ? null : { cost: C.cost(u, l), lock: !op, wait: !op && u.party && C.scopeOf(S.stage) >= u.st ? Math.max(1, Math.ceil(B.mountain * (1 - B.partyAt) - S.sold)) : 0 }; } // 지나간 줄은 산 것으로 친다
   /* 칸: 드는 봉지, 드는 라면, 냄비 수, 한 번에 끓이는 양, 불, 젓기, 알바, 알바·걸음, 값 */
   const COL = {}; ['hands tray cup big1 kettle chop onion shoes egg', 'sack tray2 burner pot fire ladle helper skate cheese', 'cart rack kama deep wood oar crewIn crewOut cake', 'scoop hose drone drum spin gear mate engine kimchi', 'lineIn digger pool lake lava cog cannon'].forEach(r => r.split(' ').forEach((id, i) => { COL[id] = i; }));
   function layout() { cards = []; for (let n = 1; n < 6; n++) { const y = 12 + (n - 1) * CH; cards.push({ id: '#' + n, n, x: 12, y, w: 318, h: 190 }); B.upgrades.filter(u => u.st === n).forEach(u => cards.push({ u, id: u.id, x: 346 + COL[u.id] * 188, y, w: 180, h: 190 })); } }
@@ -84,7 +84,7 @@
       if (0) { const up = Object.assign({}, S.up), st = stOf(c.u), f = SHOW[WHAT(c.u)], un = UNIT[WHAT(c.u)] || ''; up[c.id] = (up[c.id] || 0) + 1; text(f(C.calc(st, S.up)) + ' →', cx, c.y + 60, 30, 'BHS', '#8a5227', 0, c.w - 20); text(f(C.calc(st, up)) + un, cx, c.y + 101, 48, 'BHS', '#ff7a2b', 11, c.w - 20); }
       else if (img) G.drawImage(img, cx - 49, c.y + 35, 98, 98);
       if (c.u.max > 1) for (let i = 0; i < C.maxOf(c.u, S); i++) { G.beginPath(); G.arc(c.x + c.w - 15, c.y + 126 - i * 16, BIG[c.id] === i + 1 ? 8 : 5.5, 0, 7); G.fillStyle = BIG[c.id] === i + 1 ? '#ffb01f' : i < (S.up[c.id] || 0) ? '#59c21f' : '#fff8e8'; G.fill(); G.lineWidth = 3; G.strokeStyle = '#3a1a0a'; G.stroke(); }
-      if (o) text(won(o.cost) + '원', cx, c.y + 160, 40, 'BHS', '#3a1a0a', 0, c.w - 16); else if ((S.up[c.id] || 0) >= C.maxOf(c.u, S)) check(cx, c.y + 160, 19); else text('지난 가게', cx, c.y + 160, 27, 'DH', '#a58d74', 0, c.w - 16);
+      if (o && o.wait) text('잔치 때 열려요', cx, c.y + 160, 27, 'DH', '#8a5227', 0, c.w - 16); else if (o) text(won(o.cost) + '원', cx, c.y + 160, 40, 'BHS', '#3a1a0a', 0, c.w - 16); else if ((S.up[c.id] || 0) >= C.maxOf(c.u, S)) check(cx, c.y + 160, 19); else text('지난 가게', cx, c.y + 160, 27, 'DH', '#a58d74', 0, c.w - 16);
     }
     W.menuT.needsUpdate = true;
   }
@@ -92,12 +92,12 @@
 
   const LBL = { rate: '공장이 1초에', crank: '기어를 다 돌리면', raw: '한 번에 드는 봉지', carry: '한 번에 드는 라면', speed: '걷는 속도', slots: '냄비', portion: '한 번에 끓이는 양', cookT: '끓는 시간', stir: '젓는 힘', price: '라면 한 그릇', grab: '한 번에 퍼 담는 양', pour: '한 번에 쏟는 양', truck: '달리는 속도', mates: '동료 트럭', wAll: '알바생', wIn: '직원', wOut: '직원', autoIn: '나르는 양', autoOut: '나르는 양' };
   let infoKey = ''; function detail() {
-    const c = !paused && !cut && !fin.on && hover, o = c && info(c), key = o ? c.id + S.stage + JSON.stringify(S.up) + (S.money >= o.cost) + pics : ''; if (key === infoKey) return; infoKey = key; $('info').style.display = o ? 'flex' : 'none'; if (!o) return;
+    const c = !paused && !cut && !fin.on && hover, o = c && info(c), key = o ? c.id + S.stage + JSON.stringify(S.up) + (S.money >= o.cost) + (o.wait ? big(o.wait) : '') + pics : ''; if (key === infoKey) return; infoKey = key; $('info').style.display = o ? 'flex' : 'none'; if (!o) return;
     const px = PIC[c.id === '#1' ? 'cup' : c.id], g = $('ii').getContext('2d'); g.clearRect(0, 0, 200, 200); if (px) g.drawImage(px[0], 0, 0, 200, 200); $('in').textContent = c.n ? B.stages[c.n].name : c.u.name; $('id').textContent = B.desc[c.id] || '';
     const row = (n, a, b) => '<div><span>' + n + '</span>' + (a === null ? '' : a + ' <i>→</i> ') + '<b>' + b + '</b></div>'; let h = '';
     if (c.n) { const d = C.calc(c.n, S.up), was = C.calc(S.stage, S.up); if (c.n === 5) h += row(LBL.rate, null, big(C.rate(d)) + '그릇'); else if (d.portion) h += row(LBL.portion, was.portion && !was.truck ? big(was.portion) : null, big(d.portion)); if (c.n < 5) h += row(c.n > 3 ? '통에 싣는 양' : LBL.carry, c.n === 5 ? null : big(was.carry), big(d.carry)); }
     else { const st = c.u.st === 4 && !c.u.on ? 4 : stOf(c.u), w = WHAT(c.u), up = Object.assign({}, S.up), f = SHOW[w], un = UNIT[w] || ''; up[c.id] = (up[c.id] || 0) + 1; const a = C.calc(st, S.up), b = C.calc(st, up); h = row(w === 'carry' && c.u.st > 3 ? '통에 싣는 양' : LBL[w], f(a) + un, f(b) + un); const q = w === 'wIn' || w === 'raw' ? 'lIn' : w === 'wOut' || w === 'wAll' || w === 'carry' ? 'lOut' : 0; if (q && b[q] && (b.wIn && q === 'lIn' || b.wOut && q === 'lOut')) h += row('알바 한 명이 드는 양', a[q] === b[q] ? null : big(a[q]), big(b[q])); }
-    $('iv').innerHTML = h; const e = $('ip'); e.textContent = o.lock ? B.stages[c.u.st].name + '부터 사야 해요' : won(o.cost) + '원'; e.className = o.lock ? 'lock' : S.money >= o.cost ? 'ok' : ''; $('ic').style.display = !o.lock && S.money >= o.cost ? '' : 'none';
+    $('iv').innerHTML = h; const e = $('ip'); if (o.wait) e.innerHTML = big(o.wait) + '그릇 더 팔면<br>잔치 때 살 수 있어요'; else e.textContent = o.lock ? B.stages[c.u.st].name + '부터 사야 해요' : won(o.cost) + '원'; e.className = o.lock ? 'lock' : S.money >= o.cost ? 'ok' : ''; $('ic').style.display = !o.lock && S.money >= o.cost ? '' : 'none';
   }
   function bigCut(id) { // 불은 화구 앞에서, 차는 차 뒤쪽 옆에서 본다
     if (id === 'fire') return startCut('fire+', [[4.0, -3.4, 2.0], [6.4, -0.2, 1.0], 2.8]); if (!S.car) return;
@@ -114,7 +114,7 @@
   const BIG = { fire: 2, engine: 2, drum: 3 }; // 겉모습이 크게 바뀌는 단계(가운데에 둔다)
   function used(w, x, y, z) { const q = me.nu && me.nu[w]; if (!q) return; delete me.nu[w]; const t = q.f(C.calc(q.st, S.up)) + q.un; float(q.n + ' ' + q.a + ' → ' + t, x, y, z, 'new', 2.2); W.burst(x, y, z - 0.4, 16, [1, 0.86, 0.35]); shake = Math.max(shake, 0.7); Snd.play('fresh'); }
   function tryBuy(c) {
-    const o = info(c); if (!o) return; if (o.lock) { Snd.play('no'); flash = cards.find(q => q.n === c.u.st); setTimeout(() => { flash = null; }, 700); return; } /* 그 기계부터 사야 한다: 기계 칸이 번쩍인다 */ if (performance.now() - (me.site || -999) < 400) return; // 굳은 사이 두 번 눌려도 한 번만
+    const o = info(c); if (!o) return; if (o.lock) { Snd.play('no'); if (o.wait) return; flash = cards.find(q => q.n === c.u.st); setTimeout(() => { flash = null; }, 700); return; } /* 그 기계부터 사야 한다: 기계 칸이 번쩍인다 */ if (performance.now() - (me.site || -999) < 400) return; // 굳은 사이 두 번 눌려도 한 번만
     if (S.money < o.cost) { Snd.play('no'); shake = 0.6; return; }
     const [cx, my, cz] = menuPos(c), cy = my - 0.25; W.burst(1.98, 8.8, 1.5, 14, [1, 0.85, 0.3]);
     for (let i = 0; i < 14; i++) { const a = i / 14 * TAU, q = 0.5 + Math.random() * 0.6; toss(P.coin, cx, cy, cz, [cx + Math.cos(a) * q, cy - 0.5 - Math.random() * 0.6, 0.9 + Math.sin(a) * 0.3], 0.45 + Math.random() * 0.25, 0.5 + Math.random() * 0.4, 0); } menuPop = 1;
