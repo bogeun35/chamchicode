@@ -1,0 +1,7 @@
+나의 칼퇴를 사수해! 에 들어 있는 것
+
+three.js r170 (lib/three.global.js, lib/addons.js)  MIT License  → lib/three-LICENSE.txt
+Black Han Sans (lib/fonts/BlackHanSans-Regular.ttf)  SIL Open Font License 1.1  → lib/fonts/BlackHanSans-OFL.txt
+Do Hyeon (lib/fonts/DoHyeon-Regular.ttf)  SIL Open Font License 1.1  → lib/fonts/DoHyeon-OFL.txt
+
+그림과 소리는 모두 이 게임의 코드로 만듭니다. 그림 파일과 소리 파일은 들어 있지 않습니다.
