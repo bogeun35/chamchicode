@@ -4,6 +4,7 @@
   const TONE = ['#84aba9', '#7da4a2'];
 
   L.matte = { hall: 1 }; // 양탄자라 바닥 비침을 끈다(화면이 유령처럼 비쳤다)
+  const bin = (g, x, y, z, w, h, d, c, c2) => { g.box(x, y + h / 2, z, w, h, d, .05, c, { rough: .55, top: c2 }); g.box(x, y + h - .05, z, w + .05, .10, d + .05, .03, c2, { rough: .45 }); for (const s of [-1, 1]) g.box(x, y + h * .56, z + s * (d / 2 + .004), w * .34, .09, .012, .004, '#2f4666', { rough: .8 }); };
   L.big.office = () => [-2.9, 2.9];
   L.wall.office = ({ M, solid, board, tex, ZB, scene }) => {
     const O = window.ROOMS.O, S = 1.25; if (window.MAZE) ZB -= 1.25; /* 길이 벽에 붙어 있으니 책장은 벽 바깥에 */

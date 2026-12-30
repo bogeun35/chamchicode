@@ -167,6 +167,6 @@
     }
     get clock() { const w = Math.min(this.wave, ROOM.waves.length), a = ROOM.clock[w], b = ROOM.clock[Math.min(w + 1, ROOM.clock.length - 1)]; if (this.phase !== 'fight') return a; const left = (this.q.length + this.zs.length) / (this.total || 1); return a + (b - a) * Math.max(0, 1 - left) * .98; }
   }
-  /* 월요일에 나오는 것만 */ for (const k in ARMS) if (!['stapler', 'pencil', 'copy', 'water', 'spray'].includes(k)) delete ARMS[k]; for (const k in FOES) if (!['docs', 'phone', 'chair', 'mail', 'mon'].includes(k)) delete FOES[k];
+  for (const k in ARMS) if (!['stapler', 'pencil', 'copy', 'water', 'spray'].includes(k)) delete ARMS[k]; for (const k in FOES) if (!['docs', 'phone', 'chair', 'mail', 'mon'].includes(k)) delete FOES[k];
   root.ROOMSIM = { inR, inFan, MZ, AUTO, BOSS, GAP, MAIL, cardOf,  LINK, fly, Room, ROOM, MAPS, MAPN, FURN, ARMS, FOES, ULT, FORK, SLOTS, C, NX, NZ, X0, Z0 };
 })(typeof window !== 'undefined' ? window : globalThis);
