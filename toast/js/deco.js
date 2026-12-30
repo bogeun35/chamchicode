@@ -30,7 +30,7 @@ window.makeDeco = function (G) {
   // 철판 틀
   const gx = L.gd / 2, gy = L.gw / 2; G.frame = []; for (const s of [1, -1]) { G.frame.push(put(g, box(L.gd + .06, .035, .05), M.steel, 0, s * (gy + .018), TOP + .012)); put(g, box(.035, L.gw + .07, .05), M.steel, s * (gx + .018), 0, TOP + .012); }
   // 살림(누르지 못한다): 주전자, 돈통, 국자통은 뒤쪽 끝에 작게
-  kettle(grp(g, L.x1 - .13, L.w - .17, z, .60, -.5)); { const t = grp(g, L.x1 - .16, L.w - .44, z, .80, .08); till(t); G.till = V3(L.x1 - .16, L.w - .46, z + .06); } jar(grp(g, L.x1 - .09, gy + .13, z, .60)); napk(grp(g, L.x1 + .10, -L.w + .14, TOP + .082, .75)); cups(grp(g, L.x1 + .10, L.w - .10, TOP + .082, .75));
+  kettle(grp(g, L.x1 - .13, L.w - .17, z, .60, -.5)); { const t = grp(g, L.x1 - .16, L.w - .44, z, .80, .08); till(t); G.till = V3(L.x1 - .16, L.w - .46, z + .06); } jar(grp(g, L.x1 - .09, gy + .27, z, .60)); napk(grp(g, L.x1 + .10, -L.w + .14, TOP + .082, .75)); cups(grp(g, L.x1 + .10, L.w - .10, TOP + .082, .75));
   G.coinsShow = n => { let c = 0, b = 0; for (const o of coins) o.visible = o.bill ? b++ < Math.ceil(n * .8) : c++ < 3 + n * 2; }; G.coinsShow(0);
   // 식빵 봉지 하나는 상판 밑 선반 느낌으로 오른쪽 끝 뒤에: 집는 식빵과 헷갈려서 두지 않는다
   // 기둥과 처마, 전구
@@ -46,6 +46,6 @@ window.makeDeco = function (G) {
   // 접시: 다 된 것이나 꺼낸 빵을 두는 자리. 여기서는 더 익지 않는다
   G.plateG = L.px.map(([x, y]) => { const o = grp(g, x, y, z); put(o, lat([[0, .006], [.12, .006], [.175, .024], [.178, .028], [.12, .013], [0, .013]]), M.white, 0, 0, 0); put(o, new T.TorusGeometry(.150, .0035, 6, 48), M.tin, 0, 0, .022).castShadow = false; return o; });
   // 버리는 통
-  { const o = G.binG = grp(g, L.bin[0], L.bin[1], z); const m = st('#7fbcd6', .5, .05, .5); m.side = T.DoubleSide; put(o, new T.CylinderGeometry(.125, .095, .17, 26, 1, true).rotateX(PI / 2), m, 0, 0, .085); put(o, cyl(.095, .01), M.dark, 0, 0, .006); put(o, new T.TorusGeometry(.125, .009, 8, 32), M.steel, 0, 0, .17); }
+  { const o = G.binG = grp(g, L.bin[0], L.bin[1], z); const m = st('#7fbcd6', .5, .05, .5); m.side = T.DoubleSide; const W = .38, D = .44, H = .14, X = -.11; for (const s of [1, -1]) { put(o, box(.018, D, H), m, X + s * W / 2, 0, H / 2); put(o, box(W + .018, .018, H), m, X, s * D / 2, H / 2); put(o, box(.034, D + .05, .02), M.steel, X + s * W / 2, 0, H); put(o, box(W + .05, .034, .02), M.steel, X, s * D / 2, H); } put(o, box(W, D, .01), M.dark, X, 0, .006); }
   G.kit = { M, box, cyl, put, lat, ball, kettle, till, cut, cups, napk, radio, veg, jar, grp: (x, y, zz, s, r) => grp(g, x, y, zz, s, r), chkM };
 };
