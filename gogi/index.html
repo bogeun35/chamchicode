@@ -1,0 +1,38 @@
+<!doctype html><html lang="ko"><head><meta charset="utf-8"><title>인스타 아 그거!</title>
+<style>
+@font-face{font-family:JUA;src:url(lib/Jua-Regular.ttf)}@font-face{font-family:BGF;src:url(lib/BagelFatOne-Regular.ttf)}
+html,body{margin:0;height:100%;overflow:hidden;background:#dfeaf5;user-select:none;font-family:JUA;color:#fff}
+#cv{position:fixed;inset:0;width:100%;height:100%}
+#ui{position:fixed;inset:0;pointer-events:none;font-size:clamp(18px,1.55vh,30px)}
+.bx{position:absolute;background:rgba(24,34,54,.86);border-radius:5px;padding:.35em .7em;white-space:nowrap}
+#res{right:1.4vh;top:1.4vh;font-size:2.5em;color:#fff;padding:.12em .6em .12em .4em;border-radius:.7em;font-family:BGF;min-width:3em;text-align:right}#res b{font-weight:400}#res i,#who i{display:inline-block;width:.95em;height:.6em;border-radius:3px;margin-right:.35em;vertical-align:.08em}
+#res .g,#who .g{background:radial-gradient(circle,#e9ffe0 0 20%,#37b54a 24% 60%,#1f8a35 62%);border:.05em solid #14612a;width:1.15em}#res .g{float:left;margin-top:.33em}#res .m{background:#d8323c;box-shadow:inset 0 3px #ff9a92}
+.hp{display:block;width:4.6em;height:.5em;margin:0 auto .15em;background:#14213a;border:.12em solid #14213a;border-radius:3px}.hp s{display:block;height:100%;background:#4fe06a;border-radius:2px}
+#boss{position:absolute;left:50%;top:5.6vh;transform:translateX(-50%);width:46vw;text-align:center;font-size:1.7em;paint-order:stroke fill;-webkit-text-stroke:.2em #14213a}#boss u{display:block;height:.75em;background:#2a1020;border:.14em solid #14213a;border-radius:4px;overflow:hidden}#boss s{display:block;height:100%;background:linear-gradient(#ff8a70,#e0302e)}#bt{color:#ffd84a;font-size:1.2em;margin-left:.6em}
+#goal{left:50%;top:1.2vh;transform:translateX(-50%);display:flex;gap:.7em;align-items:center}#goal u{display:block;width:16em;height:.6em;background:#0b1424;border-radius:3px;overflow:hidden}#goal s{display:block;height:100%;width:0;background:linear-gradient(90deg,#8fd0ff,#7fdc5a)}
+#keys{left:1.2vh;bottom:1.2vh;opacity:.85;color:#cfe0f5}#keys b{font-weight:400;color:#fff;background:#4b5f86;border-radius:3px;padding:0 .4em;margin:0 .25em 0 .7em}#keys b:first-child{margin-left:0}
+.fl{position:absolute;left:0;top:0;font-family:BGF;white-space:nowrap;paint-order:stroke fill;-webkit-text-stroke:.24em #14213a}
+#who{position:absolute;left:0;top:0;white-space:nowrap;font-size:1.25em;paint-order:stroke fill;-webkit-text-stroke:.24em #14213a;text-align:center;line-height:1.1}
+#say{left:50%;top:12.5vh;transform:translateX(-50%);font-size:1.5em;padding:.4em .9em}
+#big{position:absolute;left:50%;top:21vh;transform:translate(-50%,0);font:7.5vh BGF;white-space:nowrap;paint-order:stroke fill;-webkit-text-stroke:.16em #14213a;color:#ffd84a;opacity:0}
+#big.on{animation:big 1.9s both}@keyframes big{0%{opacity:0;scale:.4}10%{opacity:1;scale:1.18}18%{scale:1}82%{opacity:1}100%{opacity:0;translate:0 -3vh}}
+#cap{position:fixed;left:0;right:0;bottom:0;height:11vh;background:#0d1728;pointer-events:none;text-align:center;font-size:4.6vh;line-height:14vh}#cap:before{content:"";position:fixed;left:0;right:0;top:0;height:9vh;background:#0d1728}#cap small{position:absolute;right:2vh;bottom:1.4vh;font-size:1.9vh;line-height:1;color:#9db4d6}
+#ov{position:fixed;inset:0;display:none;pointer-events:auto}#ov.on{display:block}
+#ov h1{position:absolute;left:0;right:0;top:9vh;margin:0;text-align:center;font:400 12vh BGF;color:#fff;paint-order:stroke fill;-webkit-text-stroke:.14em #1d3b66}
+#ov h2{position:absolute;left:0;right:0;top:23.5vh;margin:0;text-align:center;font:400 3.2vh JUA;color:#fff;paint-order:stroke fill;-webkit-text-stroke:.2em #1d3b66}
+#pn{position:absolute;left:50%;bottom:6vh;transform:translateX(-50%);display:flex;gap:1.4vh;align-items:stretch}
+button{font:2.5vh JUA;color:#fff;background:#2d4674;border:3px solid #17274a;border-radius:7px;padding:1vh 2vh;cursor:pointer}button:hover{background:#3d5d96}button.on{border-color:#ffd84a}button img{display:block;height:11vh;margin:0 auto}
+button.go{background:#2fa84a;border-color:#14642a;font-size:4vh;padding:1vh 5vh}button.go:hover{background:#3cc45a}button small{display:block;font-size:2vh;color:#d6ffd9}
+#pop{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);background:rgba(20,30,50,.95);border-radius:9px;padding:3.4vh 5vh;text-align:center;font-size:2.6vh;line-height:1.7}#pop h3{font:400 7vh BGF;margin:0 0 1vh;color:#ffd84a}#pop table{margin:0 auto 2vh;text-align:left}#pop td{padding:0 1.4vh}#pop td+td{text-align:right;color:#ffd84a}#pop button{margin:.6vh}
+#ld{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;font-size:3vh;color:#31507e;background:#dfeaf5}
+#keys svg{width:1.05em;height:1.05em;vertical-align:-.15em;fill:none;stroke:#cfe0f5;stroke-width:2.4}#mu.off .w{display:none}#mu.off{opacity:.4}
+#say{position:absolute;top:auto;bottom:9vh;display:flex;gap:2.4em;align-items:center}#say svg{height:4.6em;filter:drop-shadow(0 3px 0 #0005)}.kk{text-align:center;line-height:1}.kk b{display:inline-block;width:1.7em;line-height:1.7em;margin:.1em;background:#fff;color:#14213a;border:.14em solid #14213a;border-bottom-width:.3em;border-radius:.3em;font-weight:400;font-size:1.05em}#who .m{background:#d8323c;box-shadow:inset 0 3px #ff9a92}
+</style></head><body>
+<canvas id="cv"></canvas>
+<div id="ui"><div id="res" class="bx"><span><i class="g"></i><b id="rg">0</b></span></div>
+<div id="keys" class="bx"><b>F</b><svg viewBox="0 0 20 20"><path d="M2 7V2h5M13 2h5v5M18 13v5h-5M7 18H2v-5"/></svg><b>M</b><span id="mu"><svg viewBox="0 0 20 20"><path d="M3 7h3l5-4v14l-5-4H3z" fill="#cfe0f5"/><path class="w" d="M14 7q2 3 0 6M16.500 4.500q4 5.500 0 11"/></svg></span><b>Esc</b><svg viewBox="0 0 20 20"><path d="M3 5h14M3 10h14M3 15h14"/></svg></div>
+<div id="boss" style="display:none"><span id="bn"></span><span id="bt"></span><u><s id="bh"></s></u></div><div id="who"></div><div id="say" style="display:none"><span class="kk"><b>W</b><br><b>A</b><b>S</b><b>D</b></span><svg viewBox="0 0 40 60"><rect x="4" y="4" width="32" height="50" rx="16" fill="#fff" stroke="#14213a" stroke-width="4"/><path d="M4 26h32M20 4v22" stroke="#14213a" stroke-width="4"/><path d="M6 24V20Q6 6 18 6V24z" fill="#4fe06a"/></svg></div><div id="big"></div></div>
+<div id="cap" style="display:none"><span></span><small>▶▶</small></div>
+<div id="ov"></div><div id="ld">불러오는 중</div>
+<script>window.MAPN=1</script><script src="lib/three.global.js"></script><script src="lib/ham.data.js"></script><script src="lib/ham.global.js"></script><script src="lib/bap3.js"></script>
+<script src="rankboard.js"></script><script src="rule.js"></script><script src="art.js"></script><script src="main.js"></script></body></html>

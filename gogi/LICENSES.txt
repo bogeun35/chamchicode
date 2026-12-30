@@ -1,0 +1,7 @@
+인스타 아 그거! 에 들어 있는 것
+
+three.js (lib/three.global.js)  MIT License  → lib/three-LICENSE.txt
+Jua (lib/Jua-Regular.ttf)  SIL Open Font License 1.1  → lib/Jua-OFL.txt
+Bagel Fat One (lib/BagelFatOne-Regular.ttf)  SIL Open Font License 1.1  → lib/BagelFatOne-OFL.txt
+
+그림과 소리는 모두 이 게임의 코드로 만듭니다. 그림 파일과 소리 파일은 들어 있지 않습니다.
