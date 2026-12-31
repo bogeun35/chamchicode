@@ -21,8 +21,9 @@
   }
   /* 파생 값은 저장하지 않는다. S.d 는 지금 단계의 값, S.k[종류] 는 동네에 남은 기계마다의 값 */
   function refresh(S) {
-    hide(S, 'd', calc(S.stage, S.up)); if (!S.ev) hide(S, 'ev', []); if (!S.mv) hide(S, 'mv', { x: 0, z: 0, tx: null, tz: 0, go: 0, turn: 0 });
-    const k = []; for (let s = 1; s <= scopeOf(S.stage); s++) { if (!B.kinds[s]) continue; const d = s === scopeOf(S.stage) ? S.d : calc(s, S.up); k[s] = d; for (let i = S.m.filter(p => p.k === s).length; i < d.slots; i++) S.m.push({ k: s, i, n: 0, t: 0, done: false }); }
+    hide(S, 'd', calc(S.stage, S.up)); if (!S.ev) hide(S, 'ev', []); if (S.stage > 1 && S.m.some(p => p.k === 1)) { for (const p of S.m) if (p.k === 1 && p.n > 0) S.box += p.n; S.m = S.m.filter(p => p.k !== 1); S.ev.length = 0; } // 분식집은 노점을 고쳐 지은 것이다. 노점 냄비에 있던 것은 옆 상자로 옮긴다
+    if (!S.mv) hide(S, 'mv', { x: 0, z: 0, tx: null, tz: 0, go: 0, turn: 0 });
+    const k = []; for (let s = S.stage > 1 ? 2 : 1; s <= scopeOf(S.stage); s++) { if (!B.kinds[s]) continue; const d = s === scopeOf(S.stage) ? S.d : calc(s, S.up); k[s] = d; for (let i = S.m.filter(p => p.k === s).length; i < d.slots; i++) S.m.push({ k: s, i, n: 0, t: 0, done: false }); }
     for (const s in B.ways) if (k[s]) for (const q in B.ways[s]) { const n = q === 'in' ? k[s].wIn : k[s].wOut, a = S.w[s + q] || (S.w[s + q] = []); while (a.length < n) a.push({ s: 2, t: LEG[s][q] * (a.length % 2 ? 0.9 : 0.4), n: 0 }); } // 새 직원은 판매대 쪽(산 쪽)에서 걸어온다
     hide(S, 'k', k); if (S.stage >= 4) { if (!S.car) S.car = newCar(); while (S.mates.length < S.d.mates) S.mates.push({ p: S.mates.length * 0.45, n: 0 }); }
     return S;
@@ -65,7 +66,8 @@
   function openStage(S, to) { const n = nextStage(S, to); if (!n || S.money < n.cost) return false; S.money -= n.cost; S.buys++; enter(S, n.stage); return true; }
 
   /* ---- 자리 ---- 'm' 산, 's' 판매대, 'c' 차, 숫자는 S.m 의 차례 */
-  function pos(S, p) { const k = B.kinds[p.k]; return { x: p.k === 2 && p.i > 3 ? -2.95 - (p.i - 4) * k.gap : k.x + (p.i - (Math.min(p.k === 2 ? 4 : 9, S.k[p.k].slots) - 1) / 2) * k.gap, z: k.row ? k.z + p.i * k.row : k.back && S.stage > 1 ? k.back : k.z }; }
+  function pos(S, p) { const k = B.kinds[p.k]; if (k.deep) { const i = p.i, c = i < 4 ? i % 2 : 2, back = i < 4 ? i > 1 : i > 4; return { x: k.x + (c - (S.k[p.k].slots > 4 ? 1 : 0.5)) * k.gap, z: k.z - (back ? k.deep : 0), up: back ? k.lift : 0 }; } // 앞줄 둘, 뒷줄 둘, 그다음 앞뒤 하나씩
+    return { x: k.x + (p.i - (S.k[p.k].slots - 1) / 2) * k.gap, z: k.row ? k.z + p.i * k.row : k.z, up: 0 }; }
   function spot(S, id) { // 그 일을 하러 서는 곳
     if (id === 'm') return { x: M.mountain[0], z: clamp(S.z, 0, 3.5) }; if (id === 's') return { x: M.stand[0], z: M.stand[1] }; if (id === 'g') return { x: B.crank.x, z: M.yard[3] }; if (id === 'c') return { x: clamp(S.car.x, M.yard[0], M.yard[1]), z: S.car.z + (S.car.z > 3 ? -2.3 : 2.3) };
     const p = S.m[id], q = pos(S, p); return { x: q.x, z: Math.max(M.yard[2] + 0.1, q.z + B.kinds[p.k].at) };
@@ -100,7 +102,7 @@
     return false;
   }
   const hand = S => S.k[S.d.truck ? 3 : scopeOf(S.stage)]; // 차를 산 뒤에도 수레로 나를 수 있다
-  const atHill = S => S.car.x < -9.6 && Math.cos(S.car.a) < -0.34, atBay = S => { const b = M.standBox, c = S.car; return Math.hypot(c.x - clamp(c.x, b[0], b[1]), c.z - clamp(c.z, b[2], b[3])) < 5.5; }; // 판매대 어느 쪽에 대도 된다
+  const atHill = S => S.car.x < -9.2 && Math.cos(S.car.a) < -0.1, atBay = S => { const b = M.standBox, c = S.car; return Math.hypot(c.x - clamp(c.x, b[0], b[1]), c.z - clamp(c.z, b[2], b[3])) < 6.5; }; // 판매대 어느 쪽에 대도 된다
   const canPour = S => !!S.car && S.car.done && S.car.n > 0 && atBay(S);
   function pourOut(S) { const c = S.car, n = Math.min(c.n, S.d.pour); if (n < 1) return false; c.n -= n; if (!c.n) { c.done = false; c.t = 0; } sell(S, n, 'dump'); return true; }
   function carAct(S) {
@@ -140,11 +142,12 @@
     S.x = x; S.z = z;
   }
   function drive(S, dt) {
-    const c = S.car, d = S.d, mv = S.mv, pw = Math.pow(d.truck / B.stages[4].truck, 1.2), want = mv.go > 0 ? d.truck * mv.go * (1 - 0.42 * Math.abs(mv.turn)) : mv.go * d.truck * 0.5; c.sp += clamp(want - c.sp, -(mv.go ? 13 : 9) * dt * pw, (mv.go < 0 ? 16 : 11) * dt * pw);
-    c.a += mv.turn * dt * 2.7 * clamp(c.sp / 3.2, -1, 1); if (c.a > Math.PI) c.a -= 2 * Math.PI; if (c.a < -Math.PI) c.a += 2 * Math.PI;
+    const c = S.car, d = S.d, mv = S.mv, fill1 = c.n > 0 && (c.done || c.n >= d.carry || S.taken >= LAST_ONE), to = fill1 ? M.bay : [M.road[0], clamp(c.z, 0.8, 4.6)], far = Math.hypot(to[0] - c.x, to[1] - c.z); c.man = mv.turn ? 0.7 : Math.max(0, (c.man || 0) - dt); let help = 0; if (mv.go > 0 && !c.man && far > 1.2 && !(fill1 ? atBay(S) && far < 3 : c.x < -12)) { let e = Math.atan2(-(to[1] - c.z), to[0] - c.x) - c.a; while (e > Math.PI) e -= 2 * Math.PI; while (e < -Math.PI) e += 2 * Math.PI; help = clamp(e * 2.2, -1, 1); }
+    c.st = (c.st || 0) + clamp((mv.turn || help) - (c.st || 0), -dt * 5, dt * 5); const soft = fill1 ? clamp((far - 0.6) / 4.5, 0.12, 1) : clamp((c.x - M.road[0]) / 3.2, 0.12, 1), near = mv.go > 0 && (fill1 ? far < 5 : Math.cos(c.a) < -0.3) ? soft : 1, pw = Math.pow(d.truck / B.stages[4].truck, 1.2), want = mv.go > 0 && !c.man && (fill1 ? far < 2.2 : c.x < M.road[0] + 0.5 && Math.cos(c.a) < -0.3) ? 0 : mv.go > 0 ? d.truck * mv.go * near * (1 - 0.5 * Math.abs(c.st)) : mv.go * d.truck * 0.5; c.sp += clamp(want - c.sp, -(mv.go ? 13 : 9) * dt * pw, (mv.go < 0 ? 16 : 11) * dt * pw);
+    c.a += c.st * dt * 1.9 * (c.sp < -0.4 ? clamp(c.sp / 3.2, -1, 0) : clamp(c.sp / 3.2, 0.55, 1)); if (c.a > Math.PI) c.a -= 2 * Math.PI; if (c.a < -Math.PI) c.a += 2 * Math.PI;
     let x = c.x + Math.cos(c.a) * c.sp * dt, z = c.z - Math.sin(c.a) * c.sp * dt; const r = M.road, b = M.standBox, q = 1.3, x0 = x, z0 = z; x = clamp(x, r[0], r[1]); z = clamp(z, r[2], r[3]);
     if (x > b[0] - q && x < b[1] + q && z > b[2] - q && z < b[3] + q) { if (c.z >= b[3] + q - 0.01) z = b[3] + q; else x = c.x <= b[0] ? b[0] - q : b[1] + q; }
-    c.hit = Math.max(0, (c.hit || 0) - dt); if (x !== x0 || z !== z0) { const v = Math.hypot(x - x0, z - z0) / dt; if (v > 2.6 && v > 0.55 * Math.abs(c.sp)) { if (!c.hit) S.ev.push({ k: 'bump', v }); c.hit = 0.5; c.sp *= -0.26; } else c.sp *= Math.pow(0.3, dt); }
+    c.hit = Math.max(0, (c.hit || 0) - dt); if (x !== x0 || z !== z0) { const v = Math.hypot(x - x0, z - z0) / dt; c.sp *= Math.pow(v > 0.55 * Math.abs(c.sp) ? 0.02 : 0.5, dt); }
     S.walked += Math.hypot(x - c.x, z - c.z); c.x = x; c.z = z; S.x = clamp(x, M.yard[0], M.yard[1]); S.z = clamp(z, M.yard[2], M.yard[3]);
   }
 
